@@ -1,6 +1,7 @@
 # Nearsighted
 
 Nearsighted is a dynamic vision simulation mod for Casualties: Unknown. It introduces a realistic myopia (nearsightedness) system, an adaptive night vision mechanic, and functional wearable items to manage your eyesight. 
+<img width="1280" height="640" alt="image" src="https://github.com/user-attachments/assets/3c373ee4-f0d3-4607-806c-de04d3a04a5b" />
 
 This repository provides two distinct versions of the mod to suit different gameplay preferences: the **Full Version** and the **Pure Render Version**.
 
