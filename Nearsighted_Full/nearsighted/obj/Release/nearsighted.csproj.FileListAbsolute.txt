@@ -1,0 +1,6 @@
+F:\Visual Studio工程\C#\CU_Mods\Dlls\nearsighted\nearsighted\nearsighted\obj\Release\nearsighted.csproj.AssemblyReference.cache
+F:\Visual Studio工程\C#\CU_Mods\Dlls\nearsighted\nearsighted\nearsighted\obj\Release\nearsighted.csproj.CoreCompileInputs.cache
+F:\Visual Studio工程\C#\CU_Mods\Dlls\nearsighted\nearsighted\nearsighted\bin\Release\Nearsighted_Full.dll
+F:\Visual Studio工程\C#\CU_Mods\Dlls\nearsighted\nearsighted\nearsighted\bin\Release\Nearsighted_Full.pdb
+F:\Visual Studio工程\C#\CU_Mods\Dlls\nearsighted\nearsighted\nearsighted\obj\Release\Nearsighted_Full.dll
+F:\Visual Studio工程\C#\CU_Mods\Dlls\nearsighted\nearsighted\nearsighted\obj\Release\Nearsighted_Full.pdb
