@@ -1,0 +1,38 @@
+﻿using HarmonyLib;
+using UnityEngine;
+
+namespace Nearsighted
+{
+    // 假设游戏在Limb类中用 Equip 方法来处理装备
+    [HarmonyPatch(typeof(Limb), "Equip")]
+    public class Patch_Limb_Equip
+    {
+        static bool Prefix(Limb __instance, Item item)
+        {
+            // 检查目标槽位是否为眼部或头部
+            // 这里需要你确认游戏内槽位判断的具体写法，可能是 __instance.name 或 __instance.wearSlot
+            bool isHeadSlot = __instance.name.ToLower() == "head" || __instance.name.ToLower() == "eyes";
+            if (!isHeadSlot) return true;
+
+            // 如果当前穿上的物品就是眼镜，放行（允许戴眼镜）
+            if (item.id == "myopia_glasses" || item.id == "advanced_myopia_glasses") return true;
+
+            // 检查头部是否已经存在眼镜
+            foreach (var child in __instance.GetComponentsInChildren<Item>())
+            {
+                if (child.id == "myopia_glasses" || child.id == "advanced_myopia_glasses")
+                {
+                    // 阻止装备，并输出自定义提示
+                    // 你可以替换为你想要的确切文本，或者调用游戏原生的UI提示方法
+                    Debug.Log($"[Nearsighted] {item.fullName}无法穿戴在眼镜上。");
+
+                    // 如果游戏有屏幕内提示方法，可以尝试调用，例如：
+                    // PlayerCamera.main.DoAlert($"{item.fullName}无法穿戴在眼镜上", false);
+
+                    return false; // 返回false以跳过原装备方法
+                }
+            }
+            return true;
+        }
+    }
+}
