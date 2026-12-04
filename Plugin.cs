@@ -60,7 +60,6 @@ namespace Nearsighted
 
             NearsightednessGainMultiplier = Config.Bind("Multipliers", "NearsightednessGainMultiplier", 1.0f, "近视增长倍率");
             NightvisionGainMultiplier = Config.Bind("Multipliers", "NightvisionGainMultiplier", 1.0f, "夜视增长倍率");
-            NightvisionGainMultiplier = Config.Bind("Multipliers", "NightvisionGainMultiplier", 1.0f, "夜视增长倍率");
             CloseRangeSet = Config.Bind("CloseRange", "CloseRangeSet", 1.0f , "近视判断范围（越小越短，正常10 * 倍率）");
 
             Cfg_EnableNearsighted = EnableNearsighted.Value;
