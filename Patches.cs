@@ -24,7 +24,7 @@ namespace Nearsighted
                 {
                     // 阻止装备，并输出自定义提示
                     // 你可以替换为你想要的确切文本，或者调用游戏原生的UI提示方法
-                    Debug.Log($"[Nearsighted] {item.fullName}无法穿戴在眼镜上。");
+                    Debug.Log("[Nearsighted] " + ModLocale.Fmt("log.cannotWear", item.fullName));
 
                     // 如果游戏有屏幕内提示方法，可以尝试调用，例如：
                     // PlayerCamera.main.DoAlert($"{item.fullName}无法穿戴在眼镜上", false);

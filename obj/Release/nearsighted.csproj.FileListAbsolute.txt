@@ -10,3 +10,9 @@ F:\Visual Studio工程\C#\CU_Mods\Dlls\nearsighted\Nearsighted_Full\nearsighted\
 F:\Visual Studio工程\C#\CU_Mods\Dlls\nearsighted\Nearsighted_Full\nearsighted\bin\Release\NearsightedMod.pdb
 F:\Visual Studio工程\C#\CU_Mods\Dlls\nearsighted\Nearsighted_Full\nearsighted\obj\Release\NearsightedMod.dll
 F:\Visual Studio工程\C#\CU_Mods\Dlls\nearsighted\Nearsighted_Full\nearsighted\obj\Release\NearsightedMod.pdb
+F:\Visual Studio工程\C#\CU_Mods\Dlls\nearsighted\Nearsighted zh-CN\nearsighted\bin\Release\NearsightedMod.dll
+F:\Visual Studio工程\C#\CU_Mods\Dlls\nearsighted\Nearsighted zh-CN\nearsighted\bin\Release\NearsightedMod.pdb
+F:\Visual Studio工程\C#\CU_Mods\Dlls\nearsighted\Nearsighted zh-CN\nearsighted\obj\Release\nearsighted.csproj.AssemblyReference.cache
+F:\Visual Studio工程\C#\CU_Mods\Dlls\nearsighted\Nearsighted zh-CN\nearsighted\obj\Release\nearsighted.csproj.CoreCompileInputs.cache
+F:\Visual Studio工程\C#\CU_Mods\Dlls\nearsighted\Nearsighted zh-CN\nearsighted\obj\Release\NearsightedMod.dll
+F:\Visual Studio工程\C#\CU_Mods\Dlls\nearsighted\Nearsighted zh-CN\nearsighted\obj\Release\NearsightedMod.pdb

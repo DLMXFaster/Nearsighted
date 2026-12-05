@@ -13,7 +13,7 @@ using Unity.IO.LowLevel.Unsafe;
 
 namespace Nearsighted
 {
-    [BepInPlugin("Beta_v0.7.0_Nearsighted", "Nearsighted", "0.7.0")]
+    [BepInPlugin("Beta_v0.7.1_Nearsighted", "Nearsighted", "0.7.1")]
     public class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
@@ -26,6 +26,7 @@ namespace Nearsighted
         public static ConfigEntry<float> NearsightednessGainMultiplier;
         public static ConfigEntry<float> NightvisionGainMultiplier;
         public static ConfigEntry<float> CloseRangeSet;
+        public static ConfigEntry<float> MinLightLevelSet;
 
 
         public static bool Cfg_EnableNearsighted;
@@ -35,6 +36,14 @@ namespace Nearsighted
         public static float Cfg_NightTimeMult;
         public static float Cfg_NightGainMult;
         public static float Cfg_CloseRange;
+        public static float Cfg_MinLightLevel;
+
+        // 需要跟随语言刷新的配置项（说明文字）
+        private static ConfigEntryBase[] localizedEntries;
+        private static string[] localizedEntryKeys;
+
+        // 控制台命令（切语言时要更新说明）
+        private static Command nearsightedCommand;
 
         // 贴图资源
         public static Sprite IconMyopia;
@@ -49,18 +58,41 @@ namespace Nearsighted
         private void Awake()
         {
             Log = Logger;
-            Log.LogInfo("[Nearsighted] Nearsighted loading... (Beta v0.7.0)");
 
-            // 初始化配置文件
-            EnableNearsighted = Config.Bind("General", "EnableNearsighted", true, "是否启用近视系统");
-            EnableNightvision = Config.Bind("General", "EnableNightvision", true, "是否启用夜视系统");
+            // 语言文件：Nearsighted <语言>.json，和 DLL 同目录；缺文件时回退中文
+            ModLocale.Initialize(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location));
 
-            NearsightednessTimeMultiplier = Config.Bind("Multipliers", "NearsightednessTimeMultiplier", 1.0f, "近视累积时间倍率（越小越快，正常300秒 * 倍率）");
-            NightvisionTimeMultiplier = Config.Bind("Multipliers", "NightvisionTimeMultiplier", 1.0f, "夜视累积时间倍率（越小越快，正常120秒 * 倍率）");
+            Log.LogInfo("[Nearsighted] " + ModLocale.Tr("log.loading"));
 
-            NearsightednessGainMultiplier = Config.Bind("Multipliers", "NearsightednessGainMultiplier", 1.0f, "近视增长倍率");
-            NightvisionGainMultiplier = Config.Bind("Multipliers", "NightvisionGainMultiplier", 1.0f, "夜视增长倍率");
-            CloseRangeSet = Config.Bind("CloseRange", "CloseRangeSet", 1.0f , "近视判断范围（越小越短，正常10 * 倍率）");
+            // 初始化配置文件（说明文字走 ModLocale，切语言时同步刷新）
+            EnableNearsighted = Config.Bind("General", "EnableNearsighted", true, ModLocale.Tr("config.general.enableNearsighted.desc"));
+            EnableNightvision = Config.Bind("General", "EnableNightvision", true, ModLocale.Tr("config.general.enableNightvision.desc"));
+
+            NearsightednessTimeMultiplier = Config.Bind("Multipliers", "NearsightednessTimeMultiplier", 1.0f, ModLocale.Tr("config.multipliers.nearsightednessTime.desc"));
+            NightvisionTimeMultiplier = Config.Bind("Multipliers", "NightvisionTimeMultiplier", 1.0f, ModLocale.Tr("config.multipliers.nightvisionTime.desc"));
+
+            NearsightednessGainMultiplier = Config.Bind("Multipliers", "NearsightednessGainMultiplier", 1.0f, ModLocale.Tr("config.multipliers.nearsightednessGain.desc"));
+            NightvisionGainMultiplier = Config.Bind("Multipliers", "NightvisionGainMultiplier", 1.0f, ModLocale.Tr("config.multipliers.nightvisionGain.desc"));
+            CloseRangeSet = Config.Bind("CloseRange", "CloseRangeSet", 1.0f , ModLocale.Tr("config.closerange.desc"));
+            MinLightLevelSet = Config.Bind("Light", "MinLightLevel", 0.15f, ModLocale.Tr("config.light.minlightlevel.desc"));
+
+            localizedEntries = new ConfigEntryBase[]
+            {
+                EnableNearsighted, EnableNightvision,
+                NearsightednessTimeMultiplier, NightvisionTimeMultiplier,
+                NearsightednessGainMultiplier, NightvisionGainMultiplier,
+                CloseRangeSet, MinLightLevelSet
+            };
+            localizedEntryKeys = new string[]
+            {
+                "config.general.enableNearsighted.desc", "config.general.enableNightvision.desc",
+                "config.multipliers.nearsightednessTime.desc", "config.multipliers.nightvisionTime.desc",
+                "config.multipliers.nearsightednessGain.desc", "config.multipliers.nightvisionGain.desc",
+                "config.closerange.desc", "config.light.minlightlevel.desc"
+            };
+
+            ModLocale.LanguageChanged += OnLanguageChanged;
+            ApplyConfigLocalization(false);
 
             Cfg_EnableNearsighted = EnableNearsighted.Value;
             Cfg_EnableNightvision = EnableNightvision.Value;
@@ -69,6 +101,7 @@ namespace Nearsighted
             Cfg_NightTimeMult = NightvisionTimeMultiplier.Value;
             Cfg_NightGainMult = NightvisionGainMultiplier.Value;
             Cfg_CloseRange = CloseRangeSet.Value;
+            Cfg_MinLightLevel = MinLightLevelSet.Value;
 
             LoadAssets();
             RegisterItemsAndRecipes();
@@ -78,14 +111,14 @@ namespace Nearsighted
 
         private void LoadAssets()
         {
-            IconThickLens = LoadEmbeddedSprite("Images.thick_lens.png", 1, 100f);
+            IconThickLens = LoadEmbeddedSprite("Images.thick_lens.png", 2, 34f);
             IconMyopia = LoadEmbeddedSprite("Images.IconMyopia.png", 1, 100f);
             IconBlindness = LoadEmbeddedSprite("Images.IconBlindness.png", 1, 100f);
             IconNightvision = LoadEmbeddedSprite("Images.IconNightvision.png", 1, 100f);
             IconGlasses = LoadEmbeddedSprite("Images.glasses.png", 4, 34f);
             IconAdvancedGlasses = LoadEmbeddedSprite("Images.advanced_glasses.png", 4, 34f);
-            IconThinLens = LoadEmbeddedSprite("Images.thin_lens.png", 1, 34f);
-            IconRollWood = LoadEmbeddedSprite("Images.roll_wood.png", 1, 34f);
+            IconThinLens = LoadEmbeddedSprite("Images.thin_lens.png", 2, 34f);
+            IconRollWood = LoadEmbeddedSprite("Images.roll_wood.png", 1, 50f);
         }
 
         private Sprite LoadEmbeddedSprite(string resourceName, int scale = 1, float ppu = 100f)
@@ -127,7 +160,7 @@ namespace Nearsighted
             }
             catch (Exception e)
             {
-                Log.LogError($"加载图片 {resourceName} 失败: {e.Message}");
+                Log.LogError("[Nearsighted] " + ModLocale.Fmt("log.spriteFailed", resourceName, e.Message));
                 return null;
             }
         }
@@ -140,8 +173,8 @@ namespace Nearsighted
                     "rollwood",
                     new CustomItemInfo
                     {
-                        fullName = "滚木",
-                        description = "（无法显示）",
+                        fullName = ModLocale.Tr("item.rollwood.name"),
+                        description = ModLocale.Tr("item.rollwood.desc"),
                         category = "material",
                         weight = 0.0f,
                         value = 0
@@ -153,8 +186,8 @@ namespace Nearsighted
                     "thin_lens",
                     new CustomItemInfo
                     {
-                        fullName = "薄的镜片",
-                        description = "一块经过精心打磨的玻璃透镜，用于制作光学设备。",
+                        fullName = ModLocale.Tr("item.thin_lens.name"),
+                        description = ModLocale.Tr("item.thin_lens.desc"),
                         category = "material",
                         weight = 0.1f,
                         value = 20
@@ -166,23 +199,14 @@ namespace Nearsighted
                     "thick_lens",
                     new CustomItemInfo
                     {
-                        fullName = "厚的镜片",
-                        description = "一块经过精心打磨的玻璃透镜，用于制作光学设备。",
+                        fullName = ModLocale.Tr("item.thick_lens.name"),
+                        description = ModLocale.Tr("item.thick_lens.desc"),
                         category = "material",
                         weight = 0.1f,
                         value = 20
                     },
                     IconThickLens
                 );
-
-                RecipeRegistry.Register(new Recipe
-                {
-                    INT = 0,
-                    specialKnown = true,
-                    result = new RecipeResult { id = "rollwood", amount = 1 },
-                    items = new List<RecipeItem> { },
-                    category = Recipes.RecipeCategory.Materials
-                });
 
                 RecipeRegistry.Register(new Recipe
                 {
@@ -216,8 +240,8 @@ namespace Nearsighted
                     "myopia_glasses",
                     new CustomItemInfo
                     {
-                        fullName = "差一点的眼镜",
-                        description = "一副能稍微缓解近视的眼镜。",
+                        fullName = ModLocale.Tr("item.myopia_glasses.name"),
+                        description = ModLocale.Tr("item.myopia_glasses.desc"),
                         category = "tool",
                         wearable = true,
                         wearableCanBeHeld = true,
@@ -250,8 +274,8 @@ namespace Nearsighted
                     "advanced_myopia_glasses",
                     new CustomItemInfo
                     {
-                        fullName = "好一点的眼镜",
-                        description = "一副能大幅缓解近视的眼镜。",
+                        fullName = ModLocale.Tr("item.advanced_myopia_glasses.name"),
+                        description = ModLocale.Tr("item.advanced_myopia_glasses.desc"),
                         category = "tool",
                         wearable = true,
                         wearableCanBeHeld = true,
@@ -281,7 +305,7 @@ namespace Nearsighted
                     category = Recipes.RecipeCategory.Utilities
                 });
             }
-            catch (Exception e) { Log.LogWarning($"[Nearsighted] 注册失败: {e.Message}"); }
+            catch (Exception e) { Log.LogWarning("[Nearsighted] " + ModLocale.Fmt("log.registerFailed", e.Message)); }
         }
 
         private IEnumerator ConstantCameraWatcher()
@@ -291,6 +315,9 @@ namespace Nearsighted
             while (true)
             {
                 yield return new WaitForSeconds(1f);
+
+                // 主菜单里没有 NearsightedManager，也要能跟着游戏切语言
+                ModLocale.Tick();
 
                 if (!consoleRegistered && ConsoleScript.instance != null && ConsoleScript.Commands.Count > 0)
                 {
@@ -311,11 +338,93 @@ namespace Nearsighted
                             var manager = cam.gameObject.AddComponent<NearsightedManager>();
                             manager.Initialize(PlayerCamera.main, cam);
 
-                            Log.LogInfo("[Nearsighted] 监测到新相机，已成功重新挂载组件");
+                            Log.LogInfo("[Nearsighted] " + ModLocale.Tr("log.cameraAttached"));
                         }
                     }
                 }
             }
+        }
+
+        private void OnLanguageChanged()
+        {
+            ApplyConfigLocalization(true);
+            ApplyConsoleLocalization();
+        }
+
+        /// <summary>切语言后同步控制台命令的说明文字。</summary>
+        private static void ApplyConsoleLocalization()
+        {
+            Command cmd = nearsightedCommand;
+            if (cmd == null) return;
+
+            try
+            {
+                cmd.description = ModLocale.Tr("console.desc");
+                if (cmd.argDescription != null && cmd.argDescription.Length > 1)
+                    cmd.argDescription[1] = new ValueTuple<string, string>(
+                        cmd.argDescription[1].Item1, ModLocale.Tr("console.argValueDesc"));
+            }
+            catch { }
+        }
+
+        /// <summary>往游戏控制台发一条带颜色的本地化消息。</summary>
+        private static void Alert(string key, params object[] args)
+        {
+            LogToGameConsole("<color=green>[Nearsighted] " + ModLocale.Fmt(key, args) + "</color>");
+        }
+
+        /// <summary>把配置项说明刷成当前语言；save=true 时顺便把 .cfg 重写一遍。</summary>
+        private void ApplyConfigLocalization(bool save)
+        {
+            if (localizedEntries == null || localizedEntryKeys == null) return;
+
+            int count = Mathf.Min(localizedEntries.Length, localizedEntryKeys.Length);
+            for (int i = 0; i < count; i++)
+            {
+                ConfigEntryBase entry = localizedEntries[i];
+                if (entry == null) continue;
+
+                try { SetEntryDescription(entry, ModLocale.Tr(localizedEntryKeys[i])); }
+                catch (Exception e) { Log?.LogWarning("[Nearsighted] " + ModLocale.Fmt("log.configDescFailed", e.Message)); }
+            }
+
+            if (!save) return;
+
+            try { Config.Save(); }
+            catch (Exception e) { Log?.LogWarning("[Nearsighted] " + ModLocale.Fmt("log.configSaveFailed", e.Message)); }
+        }
+
+        /// <summary>BepInEx 没有公开 setter，这里按版本依次尝试几种写法。</summary>
+        private static bool SetEntryDescription(ConfigEntryBase entry, string text)
+        {
+            if (entry == null || string.IsNullOrEmpty(text)) return false;
+
+            var newDescription = new ConfigDescription(text);
+            var entryType = typeof(ConfigEntryBase);
+
+            var prop = entryType.GetProperty("Description", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (prop != null && prop.CanWrite)
+            {
+                try { prop.SetValue(entry, newDescription); return true; } catch { }
+            }
+
+            var field = entryType.GetField("<Description>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
+            if (field != null)
+            {
+                try { field.SetValue(entry, newDescription); return true; } catch { }
+            }
+
+            var current = entry.Description;
+            if (current != null)
+            {
+                var descriptionProp = current.GetType().GetProperty("Description", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (descriptionProp != null && descriptionProp.CanWrite)
+                {
+                    try { descriptionProp.SetValue(current, text); return true; } catch { }
+                }
+            }
+
+            return false;
         }
 
         private static void LogToGameConsole(string msg)
@@ -340,25 +449,41 @@ namespace Nearsighted
 
                 Dictionary<int, List<string>> autofill = new Dictionary<int, List<string>>();
 
-                autofill.Add(0, new List<string> { "nearsightedness_prescription", "nightvision", "trigger_daze" , "Current_parameters" });
+                autofill.Add(0, new List<string> { "nearsightedness_prescription", "nightvision", "lightlevel", "falldmg", "trigger_daze" , "Current_parameters", "lights" });
 
                 Command cmd = new Command(
                     "nearsighted",
-                    "控制近视或夜视参数。",
+                    ModLocale.Tr("console.desc"),
                     delegate (string[] args)
                     {
                         if (args.Length >= 2)
                         {
                             if (args[1] == "Current_parameters")
                             {
-                                LogToGameConsole($"<color=green>[Nearsighted] 目前参数：\n近视度: {NearsightedManager.Instance.CurrentNearsightedness} \n夜视度: {NearsightedManager.Instance.CurrentNightvision} \n清晰最大距离:{NearsightedManager.Instance.CurrentMaxRayDistance}</color>");
+                                Alert("console.parameters",
+                                    NearsightedManager.Instance.CurrentNearsightedness,
+                                    NearsightedManager.Instance.CurrentNightvision,
+                                    NearsightedManager.Instance.CurrentMaxRayDistance,
+                                    LightProbe.LastLevel,
+                                    LightProbe.LastSource ?? ModLocale.Tr("console.none"));
+                            }
+                            if (args[1] == "lights")
+                            {
+                                if (NearsightedManager.Instance != null)
+                                {
+                                    var lines = new List<string>();
+                                    LightProbe.DescribeNearbyLights(NearsightedManager.Instance.PlayerWorldPos, 60f, 15, lines);
+                                    Alert("console.lightsHeader", LightProbe.LastLevel, NearsightedManager.Instance.MinLightLevel);
+                                    for (int i = 0; i < lines.Count; i++) LogToGameConsole("  " + lines[i]);
+                                }
+                                return;
                             }
                             if (args[1] == "trigger_daze")
                             {
                                 if (NearsightedManager.Instance != null)
                                 {
                                     NearsightedManager.Instance.TriggerDaze();
-                                    LogToGameConsole("<color=green>[Nearsighted] 已强制触发恍惚状态。</color>");
+                                    Alert("console.dazeForced");
                                 }
                                 return;
                             }
@@ -370,12 +495,23 @@ namespace Nearsighted
                                     if (args[1] == "nearsightedness_prescription")
                                     {
                                         NearsightedManager.Instance.SetPrescription(val);
-                                        LogToGameConsole($"<color=green>[Nearsighted] 近视度已设为: {val:F2}。</color>");
+                                        Alert("console.setNearsightedness", val);
                                     }
                                     else if (args[1] == "nightvision")
                                     {
                                         NearsightedManager.Instance.SetNightvision(val);
-                                        LogToGameConsole($"<color=green>[Nearsighted] 夜视值已设为: {val:F2}。</color>");
+                                        Alert("console.setNightvision", val);
+                                    }
+                                    else if (args[1] == "lightlevel")
+                                    {
+                                        NearsightedManager.Instance.MinLightLevel = Mathf.Clamp(val, 0.01f, 2f);
+                                        Plugin.Cfg_MinLightLevel = NearsightedManager.Instance.MinLightLevel;
+                                        Alert("console.setLightLevel", val);
+                                    }
+                                    else if (args[1] == "falldmg")
+                                    {
+                                        NearsightedManager.Instance.SimulateFall(val);
+                                        Alert("console.fallApplied", val);
                                     }
                                 }
                             }
@@ -384,13 +520,14 @@ namespace Nearsighted
                     autofill,
                     new ValueTuple<string, string>[]
                     {
-                        new ValueTuple<string, string>("string", "nearsightedness_prescription / nightvision / trigger_daze"),
-                        new ValueTuple<string, string>("float", "0.0 到 2.0")
+                        new ValueTuple<string, string>("string", "nearsightedness_prescription / nightvision / lightlevel / falldmg / trigger_daze / Current_parameters / lights"),
+                        new ValueTuple<string, string>("float", ModLocale.Tr("console.argValueDesc"))
                     }
                 );
                 ConsoleScript.Commands.Add(cmd);
+                nearsightedCommand = cmd;
             }
-            catch (Exception e) { Log.LogWarning($"[Nearsighted] 控制台注册失败: {e.Message}"); }
+            catch (Exception e) { Log.LogWarning("[Nearsighted] " + ModLocale.Fmt("log.consoleRegisterFailed", e.Message)); }
         }
     }
 }
