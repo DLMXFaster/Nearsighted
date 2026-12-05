@@ -43,7 +43,7 @@ Craft corrective eyewear from scavenged materials to fight the blur, and rely on
 
 ### Fragile Eyewear
 
-- Falls of **6 blocks** or more start damaging glasses and lenses; at **10 blocks** they shatter. Damage scales linearly in between (a 3-block fall costs roughly 50% condition).
+- Falls of **6 blocks** or more start damaging glasses and lenses; at **10 blocks** they shatter. Damage scales linearly in between (a 6-block fall costs roughly 50% condition).
 - Lower quality breaks faster: basic glasses x1.25, advanced glasses x0.75, thin lens x1.3, thick lens x0.85.
 - Worn, held, or carried in a backpack - all count. Climbing down a ladder does not.
 
