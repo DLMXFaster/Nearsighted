@@ -2,7 +2,7 @@
 
 A myopia and night-vision overhaul for *Casualties: Unknown*.
 
-> Version: **Beta v0.7.1** | Requires: **BepInEx 5** + **CUCoreLib** | Platform: Unity 2022.3 / URP 14
+> Version: **Beta v0.7.2** | Requires: **BepInEx 5** + **CUCoreLib** | Platform: Unity 2022.3 / URP 14
 
 <img width="1280" height="640" alt="Nearsighted" src="https://github.com/user-attachments/assets/ce9bb62e-4ece-401f-85d4-ef8a4eabde17" />
 
@@ -30,7 +30,7 @@ Craft corrective eyewear from scavenged materials to fight the blur, and rely on
 - Returning to a lit area, or carrying your own light source, makes night vision fade quickly.
 - Capped at 2.0. Severe myopia (above 1.0) lowers the maximum night vision capacity you can reach.
 
-### Real Light-Level Detection (v0.7.1)
+### Real Light-Level Detection
 
 - The mod no longer checks "did the aim ray hit a lamp". It evaluates the actual light intensity reaching the player, using URP 2D light falloff.
 - Point lights, cone flashlights, parametric and sprite-shaped lights are all covered. The game's ambient light (0 / 0.12 / 0.4 / 0.7) is handled separately, so a dim 0.12 ambient environment still counts as darkness and night vision can still build up.
@@ -41,13 +41,13 @@ Craft corrective eyewear from scavenged materials to fight the blur, and rely on
 - Two tiers of corrective glasses, worn in the head/eye slot, reduce effective myopia by 0.5 and 1.0 points.
 - While glasses are worn, conflicting items cannot be equipped in the same slot.
 
-### Fragile Eyewear (v0.7.1)
+### Fragile Eyewear
 
-- Falls of **3 blocks** or more start damaging glasses and lenses; at **10 blocks** they shatter. Damage scales linearly in between (a 3-block fall costs roughly 50% condition).
+- Falls of **6 blocks** or more start damaging glasses and lenses; at **10 blocks** they shatter. Damage scales linearly in between (a 3-block fall costs roughly 50% condition).
 - Lower quality breaks faster: basic glasses x1.25, advanced glasses x0.75, thin lens x1.3, thick lens x0.85.
 - Worn, held, or carried in a backpack - all count. Climbing down a ladder does not.
 
-### Localization (v0.7.1)
+### Localization
 
 - Follows the game language: item names and descriptions, moodles, config descriptions, console output and log messages are all localized.
 - Language files live next to the plugin: `Nearsighted <language>.json`, for example `Nearsighted zh-CN.json` and `Nearsighted EN.json`.
@@ -158,6 +158,6 @@ The command name and subcommand identifiers stay in English so autocomplete keep
 
 ## Version
 
-Current version: **Beta v0.7.1**
+Current version: **Beta v0.7.2**
 Plugin GUID: `Beta_v0.7.1_Nearsighted`
 Dependencies: BepInEx 5.x, CUCoreLib 1.x
