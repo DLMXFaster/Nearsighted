@@ -302,8 +302,10 @@ namespace Nearsighted
             builtinZh["config.multipliers.nightvisionGain.desc"] = "夜视增长倍率";
             builtinZh["config.closerange.desc"] = "近视判断范围（越小越短，正常10 * 倍率）";
             builtinZh["config.light.minlightlevel.desc"] = "光照判定阈值：光源打到玩家身上的强度总和达到该值才算“在光里”。游戏环境光强度是 0 / 0.12 / 0.4 / 0.7；调低更容易判为黑暗（夜视更容易涨）。";
+            builtinZh["config.fragile.breakDistance.desc"] = "摔落多少格后开始损坏眼镜／镜片（随身物品只在触发布娃娃的落地时结算，丢出去的物品落地即结算）";
+            builtinZh["config.fragile.maxDistance.desc"] = "摔到多少格时眼镜／镜片耐久直接掉满";
 
-            builtinZh["log.loading"] = "Nearsighted 载入中… (Beta v0.7.1)";
+            builtinZh["log.loading"] = "Nearsighted 载入中… (Beta v0.7.2)";
             builtinZh["log.locale.loaded"] = "已加载语言文件: {0}";
             builtinZh["log.locale.fallback"] = "找不到 \"Nearsighted {0}.json\"，已回退到中文。";
             builtinZh["log.locale.chinese"] = "使用中文文本（{0}）。";
@@ -316,6 +318,7 @@ namespace Nearsighted
             builtinZh["log.configDescFailed"] = "更新配置项说明失败: {0}";
             builtinZh["log.configSaveFailed"] = "保存配置失败: {0}";
             builtinZh["log.consoleRegisterFailed"] = "控制台注册失败: {0}";
+            builtinZh["log.harmonyFailed"] = "注册补丁失败: {0}（易碎机制将只在落地时按旧逻辑判断）";
             builtinZh["log.dazeTriggered"] = "触发了恍惚症状，持续时间 {0:F1} 秒。";
             builtinZh["log.dazeRagdollFailed"] = "触发布娃娃失败: {0}";
             builtinZh["log.isInLight"] = "isInLight = {0}（光照 {1:F2}，主要光源 {2}）";

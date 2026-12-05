@@ -1,6 +1,7 @@
 ﻿using BepInEx;
 using BepInEx.Logging;
 using BepInEx.Configuration;
+using HarmonyLib;
 using UnityEngine;
 using System;
 using System.Collections.Generic;
@@ -13,7 +14,7 @@ using Unity.IO.LowLevel.Unsafe;
 
 namespace Nearsighted
 {
-    [BepInPlugin("Beta_v0.7.1_Nearsighted", "Nearsighted", "0.7.1")]
+    [BepInPlugin("Beta_v0.7.2_Nearsighted", "Nearsighted", "0.7.2")]
     public class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
@@ -27,6 +28,8 @@ namespace Nearsighted
         public static ConfigEntry<float> NightvisionGainMultiplier;
         public static ConfigEntry<float> CloseRangeSet;
         public static ConfigEntry<float> MinLightLevelSet;
+        public static ConfigEntry<float> GlassesBreakFallDistanceSet;
+        public static ConfigEntry<float> GlassesMaxFallDistanceSet;
 
 
         public static bool Cfg_EnableNearsighted;
@@ -37,6 +40,8 @@ namespace Nearsighted
         public static float Cfg_NightGainMult;
         public static float Cfg_CloseRange;
         public static float Cfg_MinLightLevel;
+        public static float Cfg_GlassesBreakFallDistance;
+        public static float Cfg_GlassesMaxFallDistance;
 
         // 需要跟随语言刷新的配置项（说明文字）
         private static ConfigEntryBase[] localizedEntries;
@@ -44,6 +49,9 @@ namespace Nearsighted
 
         // 控制台命令（切语言时要更新说明）
         private static Command nearsightedCommand;
+
+        // 补丁实例
+        private static Harmony harmony;
 
         // 贴图资源
         public static Sprite IconMyopia;
@@ -75,20 +83,24 @@ namespace Nearsighted
             NightvisionGainMultiplier = Config.Bind("Multipliers", "NightvisionGainMultiplier", 1.0f, ModLocale.Tr("config.multipliers.nightvisionGain.desc"));
             CloseRangeSet = Config.Bind("CloseRange", "CloseRangeSet", 1.0f , ModLocale.Tr("config.closerange.desc"));
             MinLightLevelSet = Config.Bind("Light", "MinLightLevel", 0.15f, ModLocale.Tr("config.light.minlightlevel.desc"));
+            GlassesBreakFallDistanceSet = Config.Bind("Fragile", "BreakFallDistance", 5f, ModLocale.Tr("config.fragile.breakDistance.desc"));
+            GlassesMaxFallDistanceSet = Config.Bind("Fragile", "MaxFallDistance", 10f, ModLocale.Tr("config.fragile.maxDistance.desc"));
 
             localizedEntries = new ConfigEntryBase[]
             {
                 EnableNearsighted, EnableNightvision,
                 NearsightednessTimeMultiplier, NightvisionTimeMultiplier,
                 NearsightednessGainMultiplier, NightvisionGainMultiplier,
-                CloseRangeSet, MinLightLevelSet
+                CloseRangeSet, MinLightLevelSet,
+                GlassesBreakFallDistanceSet, GlassesMaxFallDistanceSet
             };
             localizedEntryKeys = new string[]
             {
                 "config.general.enableNearsighted.desc", "config.general.enableNightvision.desc",
                 "config.multipliers.nearsightednessTime.desc", "config.multipliers.nightvisionTime.desc",
                 "config.multipliers.nearsightednessGain.desc", "config.multipliers.nightvisionGain.desc",
-                "config.closerange.desc", "config.light.minlightlevel.desc"
+                "config.closerange.desc", "config.light.minlightlevel.desc",
+                "config.fragile.breakDistance.desc", "config.fragile.maxDistance.desc"
             };
 
             ModLocale.LanguageChanged += OnLanguageChanged;
@@ -102,6 +114,15 @@ namespace Nearsighted
             Cfg_NightGainMult = NightvisionGainMultiplier.Value;
             Cfg_CloseRange = CloseRangeSet.Value;
             Cfg_MinLightLevel = MinLightLevelSet.Value;
+            Cfg_GlassesBreakFallDistance = GlassesBreakFallDistanceSet.Value;
+            Cfg_GlassesMaxFallDistance = GlassesMaxFallDistanceSet.Value;
+
+            try
+            {
+                harmony = new Harmony("Beta_v0.7.2_Nearsighted");
+                harmony.PatchAll(typeof(Patch_Body_Ragdoll));
+            }
+            catch (Exception e) { Log.LogWarning("[Nearsighted] " + ModLocale.Fmt("log.harmonyFailed", e.Message)); }
 
             LoadAssets();
             RegisterItemsAndRecipes();

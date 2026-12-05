@@ -65,8 +65,8 @@ namespace Nearsighted
         public float MinLightLevel = 0.15f;
 
         [Header("眼镜易碎")]
-        [Tooltip("从多少格高度摔下开始损坏眼镜")]
-        public float GlassesBreakFallDistance = 3f;
+        [Tooltip("摔落多少格后开始损坏眼镜/镜片（只有触发布娃娃的落地才结算）")]
+        public float GlassesBreakFallDistance = 5f;
 
         [Tooltip("摔到多少格时眼镜直接碎掉")]
         public float GlassesMaxFallDistance = 10f;
@@ -82,6 +82,17 @@ namespace Nearsighted
         private float fallStartY;
         private float fallAirTime;
         private float fallGraceTimer = 2f;
+        private float lastRagdollDamageTime = -999f;
+
+        // 丢出去/掉落在世界里的易碎物品的下落追踪
+        private sealed class ItemFallState
+        {
+            public float PeakY;
+            public bool Falling;
+        }
+
+        private readonly Dictionary<int, ItemFallState> itemFallStates = new Dictionary<int, ItemFallState>();
+        private float nextItemScan;
 
         private readonly HashSet<string> glowNames = new HashSet<string>();
         private bool cachedNearGlow;
@@ -129,6 +140,8 @@ namespace Nearsighted
             if (Instance == null) Instance = this;
             for (int i = 0; i < GlowThings.Length; i++) glowNames.Add(NormalizeName(GlowThings[i]));
             if (Plugin.Cfg_MinLightLevel > 0f) MinLightLevel = Plugin.Cfg_MinLightLevel; 
+            if (Plugin.Cfg_GlassesBreakFallDistance > 0f) GlassesBreakFallDistance = Plugin.Cfg_GlassesBreakFallDistance;
+            if (Plugin.Cfg_GlassesMaxFallDistance > 0f) GlassesMaxFallDistance = Plugin.Cfg_GlassesMaxFallDistance;
         }
         public void Initialize(PlayerCamera pc, Camera c) { playerCamera = pc; GameCamera = c; }
 
@@ -241,7 +254,8 @@ namespace Nearsighted
                 }
             }
 
-            TrackFallAndDamageGlasses();
+            TrackFalls();
+            TrackFragileItemFalls();
 
             Vector2 mousePos2D = new Vector2(mouseWorld.x, mouseWorld.y);
             Vector2 direction = mousePos2D - playerPos2D;
@@ -393,8 +407,8 @@ namespace Nearsighted
             UpdateMoodles();
         }
 
-        /// <summary>跟踪下落高度：以离地那一帧的 Y 为起点，落地时结算眼镜损坏。</summary>
-        private void TrackFallAndDamageGlasses()
+        /// <summary>跟踪玩家自己的下落高度，只在触发布娃娃时结算（由 Ragdoll 补丁回调）。</summary>
+        private void TrackFalls()
         {
             Body body = playerCamera.body;
             if (body == null) return;
@@ -418,18 +432,32 @@ namespace Nearsighted
             }
             else
             {
-                if (!wasGrounded)
-                {
-                    float fallHeight = fallStartY - y;
-                    if (fallHeight >= GlassesBreakFallDistance && fallAirTime > 0.2f && fallGraceTimer <= 0f &&
-                        body.currentClimbable == null)
-                        DamageCarriedFragileItems(fallHeight);
-                }
-
                 fallStartY = y;   // 站着的时候持续记录地面高度
             }
 
             wasGrounded = grounded;
+        }
+
+        /// <summary>
+        /// 游戏判定“摔得太狠”而让玩家进入布娃娃状态时调用（Harmony 补丁）。
+        /// 只有这种情况才结算随身眼镜/镜片的损坏。
+        /// </summary>
+        public void OnBodyRagdolled(Body body)
+        {
+            if (playerCamera == null || body == null || body != playerCamera.body) return;
+            if (!fallInitialized || fallGraceTimer > 0f) return;
+            if (fallAirTime < 0.2f) return;
+            if (body.currentClimbable != null) return;      // 爬梯子下来不算
+            if (Time.time - lastRagdollDamageTime < 3f) return;  // 同一次布娃娃翻滚不重复结算
+
+            float fallHeight = fallStartY - body.transform.position.y;
+            if (fallHeight < GlassesBreakFallDistance) return;
+
+            lastRagdollDamageTime = Time.time;
+            fallStartY = body.transform.position.y;
+            fallAirTime = 0f;
+
+            DamageCarriedFragileItems(fallHeight);
         }
 
         /// <summary>易碎物品的“脆度”倍率：数字越大，同样高度掉得越多（越差的越容易碎）。</summary>
@@ -449,10 +477,7 @@ namespace Nearsighted
 
         private void DamageCarriedFragileItems(float fallHeight)
         {
-            float maxDistance = Mathf.Max(GlassesMaxFallDistance, GlassesBreakFallDistance + 0.01f);
-            float t = Mathf.InverseLerp(GlassesBreakFallDistance, maxDistance, fallHeight);
-            float baseLoss = Mathf.Lerp(GlassesMinDamage, GlassesMaxDamage, t);
-            if (baseLoss <= 0f) return;
+            if (playerCamera == null || playerCamera.body == null) return;
 
             int height = Mathf.RoundToInt(fallHeight);
             int damaged = 0;
@@ -460,24 +485,92 @@ namespace Nearsighted
             foreach (var item in playerCamera.body.GetComponentsInChildren<Item>(true))
             {
                 if (item == null) continue;
-
-                float fragility;
-                if (!FragileItems.TryGetValue(item.id, out fragility)) continue;
-                if (item.condition <= 0f) continue;
-
-                float loss = Mathf.Clamp01(baseLoss * fragility);
-                item.condition = Mathf.Max(0f, item.condition - loss);
-                damaged++;
-
-                string itemName = Loc("item." + item.id + ".name");
-                if (item.condition <= 0f)
-                    Plugin.Log.LogInfo(Loc("fragile.fall.broken", itemName, height));
-                else
-                    Plugin.Log.LogInfo(Loc("fragile.fall.damaged", itemName, height, Mathf.RoundToInt(item.condition * 100f)));
+                if (ApplyFragileDamage(item, fallHeight)) damaged++;
             }
 
             if (damaged == 0)
                 Plugin.Log.LogInfo(Loc("fragile.fall.none", height));
+        }
+
+        /// <summary>对单个易碎物品结算一次摔落损耗；返回是否真的扣了耐久。</summary>
+        private bool ApplyFragileDamage(Item item, float fallHeight)
+        {
+            if (item == null) return false;
+
+            float fragility;
+            if (!FragileItems.TryGetValue(item.id, out fragility)) return false;
+            if (item.condition <= 0f) return false;
+
+            float maxDistance = Mathf.Max(GlassesMaxFallDistance, GlassesBreakFallDistance + 0.01f);
+            float t = Mathf.InverseLerp(GlassesBreakFallDistance, maxDistance, fallHeight);
+            float baseLoss = Mathf.Lerp(GlassesMinDamage, GlassesMaxDamage, t);
+            if (baseLoss <= 0f) return false;
+
+            float loss = Mathf.Clamp01(baseLoss * fragility);
+            item.condition = Mathf.Max(0f, item.condition - loss);
+
+            int height = Mathf.RoundToInt(fallHeight);
+            string itemName = Loc("item." + item.id + ".name");
+            if (item.condition <= 0f)
+                Plugin.Log.LogInfo(Loc("fragile.fall.broken", itemName, height));
+            else
+                Plugin.Log.LogInfo(Loc("fragile.fall.damaged", itemName, height, Mathf.RoundToInt(item.condition * 100f)));
+
+            return true;
+        }
+
+        /// <summary>世界里的易碎物品（丢出去、掉落、被弹飞的）也会摔坏。</summary>
+        private void TrackFragileItemFalls()
+        {
+            if (Time.unscaledTime < nextItemScan) return;
+            nextItemScan = Time.unscaledTime + 0.05f;
+
+            var all = Item.allItems;
+            if (all == null || all.Count == 0) return;
+
+            for (int i = 0; i < all.Count; i++)
+            {
+                Item item = all[i];
+                if (item == null) continue;
+
+                int id = item.GetInstanceID();
+
+                if (!FragileItems.ContainsKey(item.id) || item.condition <= 0f ||
+                    item.transform.parent != null)
+                {
+                    itemFallStates.Remove(id);   // 被拿起来/装进容器就不再追踪
+                    continue;
+                }
+
+                Rigidbody2D rb = item.rb;
+                if (rb == null || !rb.simulated) continue;
+
+                ItemFallState state;
+                if (!itemFallStates.TryGetValue(id, out state))
+                {
+                    state = new ItemFallState { PeakY = item.transform.position.y };
+                    itemFallStates[id] = state;
+                }
+
+                float y = item.transform.position.y;
+                float vy = rb.velocity.y;
+
+                if (state.Falling)
+                {
+                    if (vy > -0.5f)   // 落地
+                    {
+                        float drop = state.PeakY - y;
+                        state.Falling = false;
+                        state.PeakY = y;
+                        if (drop >= GlassesBreakFallDistance) ApplyFragileDamage(item, drop);
+                    }
+                }
+                else
+                {
+                    if (vy < -2f) state.Falling = true;
+                    else if (vy > -0.2f && y > state.PeakY) state.PeakY = y;
+                }
+            }
         }
 
         /// <summary>先取本地化文本再 Format，语言文件写坏了也不会每帧抛异常。</summary>

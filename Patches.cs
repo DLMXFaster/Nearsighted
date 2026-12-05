@@ -35,4 +35,17 @@ namespace Nearsighted
             return true;
         }
     }
+
+    /// <summary>
+    /// 玩家进入布娃娃状态时（硬着陆速度超过 2 倍跳跃速度上限 / 1.5 倍基础跳跃速度上限，
+    /// 或剧痛、冲击等）通知管理器：只有这种落地才结算随身眼镜和镜片的损坏。
+    /// </summary>
+    [HarmonyPatch(typeof(Body), "Ragdoll")]
+    public static class Patch_Body_Ragdoll
+    {
+        private static void Postfix(Body __instance)
+        {
+            NearsightedManager.Instance?.OnBodyRagdolled(__instance);
+        }
+    }
 }
