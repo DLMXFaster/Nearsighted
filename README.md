@@ -1,7 +1,5 @@
 # Nearsighted
 
-A myopia and night-vision overhaul for *Casualties: Unknown*.
-
 > Version: **Beta v0.7.2** | Requires: **BepInEx 5** + **CUCoreLib** | Platform: Unity 2022.3 / URP 14
 
 <img width="1280" height="640" alt="Nearsighted" src="https://github.com/user-attachments/assets/ce9bb62e-4ece-401f-85d4-ef8a4eabde17" />
