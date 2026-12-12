@@ -1,6 +1,6 @@
 # Nearsighted
 
-> Version: **Beta v0.7.2** | Requires: **BepInEx 5** + **CUCoreLib** | Platform: Unity 2022.3 / URP 14
+> Version: **Beta v0.7.5** | Requires: **BepInEx 5** + **CUCoreLib** | Platform: Unity 2022.3 / URP 14
 
 <img width="1280" height="640" alt="Nearsighted" src="https://github.com/user-attachments/assets/ce9bb62e-4ece-401f-85d4-ef8a4eabde17" />
 
@@ -75,6 +75,8 @@ Craft corrective eyewear from scavenged materials to fight the blur, and rely on
 | Thick Lens <img width="16" height="16" alt="thick_lens" src="https://github.com/user-attachments/assets/80063e8b-c5ad-4c6f-9932-9a8177f2d9ee" /> | `thick_lens` | Material | 0.1 | 20 | Thicker lens with better optical properties, used for advanced eyewear |
 | Basic Myopia Glasses <img width="16" height="16" alt="glasses" src="https://github.com/user-attachments/assets/0e78561d-0ad2-48f9-9278-67e615e21847" /> | `myopia_glasses` | Equipment (head/eyes) | 0.5 | 50 | Reduces effective myopia by 0.5 |
 | Advanced Myopia Glasses <img width="16" height="16" alt="advanced_glasses" src="https://github.com/user-attachments/assets/43c0e203-ad65-423a-88a5-a1414a3c7482" /> | `advanced_myopia_glasses` | Equipment (head/eyes) | 0.5 | 150 | Reduces effective myopia by 1.0 |
+| Glass Sword <img width="64" height="64" alt="glass_sword" src="https://github.com/user-attachments/assets/38baaa3b-2cee-444b-9b49-a43a38d48698" /> | `glass_sword` | Tool | 1.5 | 10 | super high damage |
+| Glass Shard <img width="64" height="64" alt="glass_shard" src="https://github.com/user-attachments/assets/8ef943fc-6ab7-4f7a-82ec-4830447ac977" /> | `glass_shard` | Material | 0.1 | 2 | (Breaking glass shards or breaking mod items has a chance to yield it) |
 
 ---
 
@@ -88,6 +90,7 @@ All recipes are known by default and appear under their respective categories.
 |---|---|---|---|
 | Thin Lens x1 | Nails x1, Flexiglass x1 | 7 | Materials |
 | Thick Lens x1 | Nails x2, Flexiglass x2 | 7 | Materials |
+| glass_shard x1 | (Breaking glass shards or breaking mod items has a chance to yield it) | 0 | Materials |
 
 ### Equipment
 
@@ -95,6 +98,7 @@ All recipes are known by default and appear under their respective categories.
 |---|---|---|---|
 | Basic Myopia Glasses x1 | Scrap Cube x1, Thin Lens x2, Processed Copper x1, Canvas x1 | 10 | Tools |
 | Advanced Myopia Glasses x1 | Scrap Cube x1, Thick Lens x2, Processed Copper x1, Canvas x1, Titanium Sheet x1 | 15 | Tools |
+| Glass Sword x1 | glass_shard x9, scrappanel x2 | 12 | Tools |
 
 ---
 
@@ -111,7 +115,7 @@ All recipes are known by default and appear under their respective categories.
 
 ## Configuration
 
-Config file: `BepInEx/config/Beta_v0.7.1_Nearsighted.cfg`
+Config file: `BepInEx/config/Beta_v0.7.5_Nearsighted.cfg`
 
 | Section | Key | Default | Description |
 |---|---|---|---|
@@ -156,6 +160,6 @@ The command name and subcommand identifiers stay in English so autocomplete keep
 
 ## Version
 
-Current version: **Beta v0.7.2**
-Plugin GUID: `Beta_v0.7.1_Nearsighted`
+Current version: **Beta v0.7.5**
+Plugin GUID: `Beta_v0.7.5_Nearsighted`
 Dependencies: BepInEx 5.x, CUCoreLib 1.x
