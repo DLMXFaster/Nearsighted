@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using CUCoreLib.Data;
@@ -8,11 +8,11 @@ using UnityEngine;
 
 namespace Nearsighted
 {
-    /// <summary>
-    /// mod 自己的语言文件：放在 NearsightedMod.dll 同目录（或 Locales / Lang 子目录）的
-    /// "Nearsighted &lt;语言&gt;.json"，例如 "Nearsighted zh-CN.json"。
-    /// 语言取自游戏当前语言；该语言的 json 不存在时回退到中文（zh-CN）。
-    /// </summary>
+    ///<summary>
+    ///mod 自己的语言文件：放在 NearsightedMod.dll 同目录（或 Locales / Lang 子目录）的
+    ///"Nearsighted &lt;语言&gt;.json"，例如 "Nearsighted zh-CN.json"。
+    ///语言取自游戏当前语言；该语言的 json 不存在时回退到中文（zh-CN）。
+    ///</summary>
     public static class ModLocale
     {
         public const string DefaultLanguage = "zh-CN";
@@ -25,16 +25,16 @@ namespace Nearsighted
         private static bool initialized;
         private static float nextCheckTime;
 
-        /// <summary>语言变化后触发（配置项描述等需要跟着刷新的地方订阅它）。</summary>
+        ///<summary>语言变化后触发（配置项描述等需要跟着刷新的地方订阅它）。</summary>
         public static event Action LanguageChanged;
 
-        /// <summary>实际生效的语言（找不到文件时会等于 zh-CN）。</summary>
+        ///<summary>实际生效的语言（找不到文件时会等于 zh-CN）。</summary>
         public static string ActiveLanguage { get; private set; }
 
-        /// <summary>游戏当前要求的语言。</summary>
+        ///<summary>游戏当前要求的语言。</summary>
         public static string RequestedLanguage { get; private set; }
 
-        /// <summary>当前语言文件路径；使用内置文本时为 null。</summary>
+        ///<summary>当前语言文件路径；使用内置文本时为 null。</summary>
         public static string LoadedFilePath { get; private set; }
 
         static ModLocale()
@@ -49,7 +49,7 @@ namespace Nearsighted
             Reload();
         }
 
-        /// <summary>取一条本地化文本；缺失时退回中文，再退回 key 本身。</summary>
+        ///<summary>取一条本地化文本；缺失时退回中文，再退回 key 本身。</summary>
         public static string Tr(string key)
         {
             if (string.IsNullOrEmpty(key)) return string.Empty;
@@ -60,7 +60,7 @@ namespace Nearsighted
             return key;
         }
 
-        /// <summary>取一条本地化文本并格式化；语言文件写坏了也不会抛异常。</summary>
+        ///<summary>取一条本地化文本并格式化；语言文件写坏了也不会抛异常。</summary>
         public static string Fmt(string key, params object[] args)
         {
             string pattern = Tr(key);
@@ -70,14 +70,14 @@ namespace Nearsighted
             catch { return pattern; }
         }
 
-        /// <summary>每秒检查一次游戏语言是否变了（游戏切语言会重载场景，但不会重载 mod）。</summary>
+        ///<summary>每秒检查一次游戏语言是否变了（游戏切语言会重载场景，但不会重载 mod）。</summary>
         public static void Tick()
         {
             if (!initialized) return;
             if (Time.unscaledTime < nextCheckTime) return;
             nextCheckTime = Time.unscaledTime + 1f;
 
-            // 每秒同步一次：CUCoreLib 注入新世界时可能重建 ItemInfo，这里兜住
+            //每秒同步一次：CUCoreLib 注入新世界时可能重建 ItemInfo，这里兜住
             ApplyToRegisteredItems();
 
             string current = DetectGameLanguage();
@@ -128,7 +128,7 @@ namespace Nearsighted
             }
         }
 
-        /// <summary>把当前语言的物品名/描述写回游戏注册表，切语言后无需重启也能生效。</summary>
+        ///<summary>把当前语言的物品名/描述写回游戏注册表，切语言后无需重启也能生效。</summary>
         public static void ApplyToRegisteredItems()
         {
             var items = Item.GlobalItems;
@@ -139,6 +139,8 @@ namespace Nearsighted
             ApplyItem(items, "thick_lens", "item.thick_lens");
             ApplyItem(items, "myopia_glasses", "item.myopia_glasses");
             ApplyItem(items, "advanced_myopia_glasses", "item.advanced_myopia_glasses");
+            ApplyItem(items, "glass_sword", "item.glass_sword");
+            ApplyItem(items, "glass_shard", "item.glass_shard");
         }
 
         public static string DetectGameLanguage()
@@ -153,7 +155,7 @@ namespace Nearsighted
 
             if (string.IsNullOrWhiteSpace(lang))
             {
-                // 和游戏 Locale.LoadLanguage 的默认规则保持一致
+                //和游戏 Locale.LoadLanguage 的默认规则保持一致
                 try
                 {
                     SystemLanguage sys = Application.systemLanguage;
@@ -183,7 +185,7 @@ namespace Nearsighted
                 info.description = desc;
             }
 
-            // CUCoreLib 注册表里的模板也同步一份，否则新世界注入时会用注册那一刻的语言覆盖回去
+            //CUCoreLib 注册表里的模板也同步一份，否则新世界注入时会用注册那一刻的语言覆盖回去
             try
             {
                 CustomItemInfo custom;
@@ -232,7 +234,7 @@ namespace Nearsighted
         {
             if (string.IsNullOrWhiteSpace(language) || string.IsNullOrEmpty(modDirectory)) return null;
 
-            // 语言代码可能是 zh-CN 也可能是 zh_CN，两种都试
+            //语言代码可能是 zh-CN 也可能是 zh_CN，两种都试
             var fileNames = new List<string> { "Nearsighted " + language + ".json" };
             if (language.IndexOf('-') >= 0)
                 fileNames.Add("Nearsighted " + language.Replace('-', '_') + ".json");
@@ -274,6 +276,10 @@ namespace Nearsighted
             builtinZh["item.myopia_glasses.desc"] = "一副能稍微缓解近视的眼镜。";
             builtinZh["item.advanced_myopia_glasses.name"] = "好一点的眼镜";
             builtinZh["item.advanced_myopia_glasses.desc"] = "一副能大幅缓解近视的眼镜。";
+            builtinZh["item.glass_sword.name"] = "玻璃剑";
+            builtinZh["item.glass_sword.desc"] = "用镜片磨成的剑。锋利得离谱，但摔一下就可能碎。";
+            builtinZh["item.glass_shard.name"] = "玻璃碎片";
+            builtinZh["item.glass_shard.desc"] = "锋利的玻璃碎片，可以用来制作玻璃武器。";
 
             builtinZh["moodle.myopia.1.name"] = "轻度近视";
             builtinZh["moodle.myopia.1.desc"] = "远处的事物有些模糊。({0}%)";
@@ -305,7 +311,7 @@ namespace Nearsighted
             builtinZh["config.fragile.breakDistance.desc"] = "摔落多少格后开始损坏眼镜／镜片（随身物品只在触发布娃娃的落地时结算，丢出去的物品落地即结算）";
             builtinZh["config.fragile.maxDistance.desc"] = "摔到多少格时眼镜／镜片耐久直接掉满";
 
-            builtinZh["log.loading"] = "Nearsighted 载入中… (Beta v0.7.2)";
+            builtinZh["log.loading"] = "Nearsighted 载入中… (Beta v0.7.5)";
             builtinZh["log.locale.loaded"] = "已加载语言文件: {0}";
             builtinZh["log.locale.fallback"] = "找不到 \"Nearsighted {0}.json\"，已回退到中文。";
             builtinZh["log.locale.chinese"] = "使用中文文本（{0}）。";
@@ -326,6 +332,13 @@ namespace Nearsighted
             builtinZh["log.lightLine"] = "{0} | {1} | 强度={2:F2} | 半径={3:F1} | 距离={4:F1} | 贡献={5:F3}";
             builtinZh["log.lightSource"] = "{0}({1}, 强度={2:F2}, 半径={3:F1}, 贡献={4:F2})";
             builtinZh["log.cannotWear"] = "{0} 无法穿戴在眼镜上。";
+            builtinZh["log.moodle.myopia"] = "近视度 = {0:F2}，已进入{1}。";
+            builtinZh["log.moodle.none"] = "近视度 = {0:F2}，视力恢复正常。";
+            builtinZh["log.moodle.nightvision"] = "夜视度 = {0:F2}，夜视生效。";
+            builtinZh["log.moodle.nightvisionOff"] = "夜视度 = {0:F2}，夜视结束。";
+            builtinZh["log.glasses.on"] = "戴上{0}，近视矫正 +{1:F1}。";
+            builtinZh["log.glasses.off"] = "摘下{0}，近视矫正失效。";
+            builtinZh["log.shardSpawnFailed"] = "生成玻璃碎片失败: {0}";
 
             builtinZh["console.desc"] = "控制近视或夜视参数。";
             builtinZh["console.parameters"] = "目前参数：\n近视度: {0}\n夜视度: {1}\n清晰最大距离: {2}\n光照水平: {3}\n主要光源: {4}";

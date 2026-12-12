@@ -77,7 +77,6 @@ namespace Nearsighted
                 blurMat.SetFloat("_PlayerRadiusUV", worldRadiusUV);
                 blurMat.SetFloat("_BeamWidthUV", 0.3f);
 
-                // 👇 使用缓存配置控制渲染
                 float renderNearsightedness = Plugin.Cfg_EnableNearsighted ? mgr.CurrentNearsightedness : 0f;
 
                 float currentMaxBlur = Mathf.Lerp(15.0f, 50.0f, Mathf.Clamp01(renderNearsightedness));

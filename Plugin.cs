@@ -1,4 +1,4 @@
-﻿using BepInEx;
+using BepInEx;
 using BepInEx.Logging;
 using BepInEx.Configuration;
 using HarmonyLib;
@@ -14,12 +14,12 @@ using Unity.IO.LowLevel.Unsafe;
 
 namespace Nearsighted
 {
-    [BepInPlugin("Beta_v0.7.2_Nearsighted", "Nearsighted", "0.7.2")]
+    [BepInPlugin("Beta_v0.7.5_Nearsighted", "Nearsighted", "0.7.5")]
     public class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
 
-        // 配置项
+        //配置项
         public static ConfigEntry<bool> EnableNearsighted;
         public static ConfigEntry<bool> EnableNightvision;
         public static ConfigEntry<float> NearsightednessTimeMultiplier;
@@ -43,17 +43,17 @@ namespace Nearsighted
         public static float Cfg_GlassesBreakFallDistance;
         public static float Cfg_GlassesMaxFallDistance;
 
-        // 需要跟随语言刷新的配置项（说明文字）
+        //需要跟随语言刷新的配置项（说明文字）
         private static ConfigEntryBase[] localizedEntries;
         private static string[] localizedEntryKeys;
 
-        // 控制台命令（切语言时要更新说明）
+        //控制台命令（切语言时要更新说明）
         private static Command nearsightedCommand;
 
-        // 补丁实例
+        //补丁实例
         private static Harmony harmony;
 
-        // 贴图资源
+        //贴图资源
         public static Sprite IconMyopia;
         public static Sprite IconBlindness;
         public static Sprite IconGlasses;
@@ -62,17 +62,19 @@ namespace Nearsighted
         public static Sprite IconThinLens;
         public static Sprite IconThickLens;
         public static Sprite IconRollWood;
+        public static Sprite IconGlassSword;
+        public static Sprite IconGlassShard;
 
         private void Awake()
         {
             Log = Logger;
 
-            // 语言文件：Nearsighted <语言>.json，和 DLL 同目录；缺文件时回退中文
+            //语言文件：Nearsighted <语言>.json，和 DLL 同目录；缺文件时回退中文
             ModLocale.Initialize(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location));
 
             Log.LogInfo("[Nearsighted] " + ModLocale.Tr("log.loading"));
 
-            // 初始化配置文件（说明文字走 ModLocale，切语言时同步刷新）
+            //初始化配置文件（说明文字走 ModLocale，切语言时同步刷新）
             EnableNearsighted = Config.Bind("General", "EnableNearsighted", true, ModLocale.Tr("config.general.enableNearsighted.desc"));
             EnableNightvision = Config.Bind("General", "EnableNightvision", true, ModLocale.Tr("config.general.enableNightvision.desc"));
 
@@ -119,8 +121,9 @@ namespace Nearsighted
 
             try
             {
-                harmony = new Harmony("Beta_v0.7.2_Nearsighted");
+                harmony = new Harmony("Beta_v0.7.5_Nearsighted");
                 harmony.PatchAll(typeof(Patch_Body_Ragdoll));
+                harmony.PatchAll(typeof(Patch_Utils_Create_GlassShards));
             }
             catch (Exception e) { Log.LogWarning("[Nearsighted] " + ModLocale.Fmt("log.harmonyFailed", e.Message)); }
 
@@ -140,6 +143,8 @@ namespace Nearsighted
             IconAdvancedGlasses = LoadEmbeddedSprite("Images.advanced_glasses.png", 4, 34f);
             IconThinLens = LoadEmbeddedSprite("Images.thin_lens.png", 2, 34f);
             IconRollWood = LoadEmbeddedSprite("Images.roll_wood.png", 1, 50f);
+            IconGlassSword = LoadEmbeddedSprite("Images.glass_sword.png", 3, 34f);
+            IconGlassShard = LoadEmbeddedSprite("Images.glass_shard.png", 1, 100f);
         }
 
         private Sprite LoadEmbeddedSprite(string resourceName, int scale = 1, float ppu = 100f)
@@ -197,6 +202,7 @@ namespace Nearsighted
                         fullName = ModLocale.Tr("item.rollwood.name"),
                         description = ModLocale.Tr("item.rollwood.desc"),
                         category = "material",
+                        WorldSpawnPerChunk = 0.02f,
                         weight = 0.0f,
                         value = 0
                     },
@@ -210,6 +216,8 @@ namespace Nearsighted
                         fullName = ModLocale.Tr("item.thin_lens.name"),
                         description = ModLocale.Tr("item.thin_lens.desc"),
                         category = "material",
+                        WorldSpawnPerChunk = 0.02f,
+                        DropPool = DropPool.MedicalCrate | DropPool.Trader2,
                         weight = 0.1f,
                         value = 20
                     },
@@ -223,6 +231,7 @@ namespace Nearsighted
                         fullName = ModLocale.Tr("item.thick_lens.name"),
                         description = ModLocale.Tr("item.thick_lens.desc"),
                         category = "material",
+                        DropPool = DropPool.MedicalCrate | DropPool.Trader3,
                         weight = 0.1f,
                         value = 20
                     },
@@ -265,6 +274,10 @@ namespace Nearsighted
                         description = ModLocale.Tr("item.myopia_glasses.desc"),
                         category = "tool",
                         wearable = true,
+                        WorldSpawnPerChunk = 0.02f,
+                        SpawnFrequency = 1,
+                        onlyHoldInHands = true,
+                        DropPool = DropPool.AllTraders,
                         wearableCanBeHeld = true,
                         desiredWearLimb = "Head",
                         wearSlotId = "eyes",
@@ -298,6 +311,10 @@ namespace Nearsighted
                         fullName = ModLocale.Tr("item.advanced_myopia_glasses.name"),
                         description = ModLocale.Tr("item.advanced_myopia_glasses.desc"),
                         category = "tool",
+                        WorldSpawnPerChunk = 0.02f,
+                        DropPool = DropPool.DropCapsule,
+                        SpawnFrequency = 1,
+                        onlyHoldInHands = true,
                         wearable = true,
                         wearableCanBeHeld = true,
                         desiredWearLimb = "Head",
@@ -325,6 +342,78 @@ namespace Nearsighted
                     },
                     category = Recipes.RecipeCategory.Utilities
                 });
+
+                ItemRegistry.Register(
+                    "glass_sword",
+                    new CustomItemInfo
+                    {
+                        fullName = ModLocale.Tr("item.glass_sword.name"),
+                        description = ModLocale.Tr("item.glass_sword.desc"),
+                        category = "tool",
+                        WorldSpawnPerChunk = 0.01f,
+                        tags = "tool,cangetwet,cutting",
+                        slotRotation = -90f,
+                        usable = true,
+                        onlyHoldInHands = true,
+                        SpawnFrequency = 1,
+                        DropPool = DropPool.DropCapsule | DropPool.AllTraders,
+                        usableWithLMB = true,
+                        usableOnLimb = true,
+                        autoAttack = true,
+                        destroyAtZeroCondition = true,
+                        weight = 1.5f,
+                        value = 10,
+                        VisualOffset = new Vector2(2f, 0f),
+                        Tool = new ToolProperties
+                        {
+                            Damage = 3402800f,//基础伤害
+                            StructuralDamage = 50f,              //挖掘方块伤害
+                            Cooldown = 0.4f,                     //攻击冷却
+                            AttackCooldownMultiplier = 0.2286f,  //命中方块后 cooldown * 3.5 * 该值 ≈ 0.32（挖掘冷却）
+                            Distance = 7f,                     //攻击距离
+                            KnockBack = 300f,                    //命中冲量
+                            StaminaUse = 0.3f,                   //体力消耗
+                            ConditionLossOnHit = 0.35f            //每次命中掉 35% 耐久
+                        }
+                    },
+                    IconGlassSword
+                );
+
+                ItemRegistry.Register(
+                    "glass_shard",
+                    new CustomItemInfo
+                    {
+                        fullName = ModLocale.Tr("item.glass_shard.name"),
+                        description = ModLocale.Tr("item.glass_shard.desc"),
+                        category = "material",
+                        tags = "material",
+                        weight = 0.05f,
+                        value = 2
+                    },
+                    IconGlassShard
+                );
+
+                RecipeRegistry.Register(new Recipe
+                {
+                    INT = 12,
+                    specialKnown = true,
+                    result = new RecipeResult { id = "glass_sword", amount = 1 },
+                    items = new List<RecipeItem>
+                    {
+                        new RecipeItem { specificId = "glass_shard", minimumCondition = 0.1f },
+                        new RecipeItem { specificId = "glass_shard", minimumCondition = 0.1f },
+                        new RecipeItem { specificId = "glass_shard", minimumCondition = 0.1f },
+                        new RecipeItem { specificId = "glass_shard", minimumCondition = 0.1f },
+                        new RecipeItem { specificId = "glass_shard", minimumCondition = 0.1f },
+                        new RecipeItem { specificId = "glass_shard", minimumCondition = 0.1f },
+                        new RecipeItem { specificId = "glass_shard", minimumCondition = 0.1f },
+                        new RecipeItem { specificId = "glass_shard", minimumCondition = 0.1f },
+                        new RecipeItem { specificId = "glass_shard", minimumCondition = 0.1f },
+                        new RecipeItem { specificId = "scrappanel", minimumCondition = 0.1f },
+                        new RecipeItem { specificId = "scrappanel", minimumCondition = 0.1f }
+                    },
+                    category = Recipes.RecipeCategory.Tools
+                });
             }
             catch (Exception e) { Log.LogWarning("[Nearsighted] " + ModLocale.Fmt("log.registerFailed", e.Message)); }
         }
@@ -337,7 +426,7 @@ namespace Nearsighted
             {
                 yield return new WaitForSeconds(1f);
 
-                // 主菜单里没有 NearsightedManager，也要能跟着游戏切语言
+                //主菜单里没有 NearsightedManager，也要能跟着游戏切语言
                 ModLocale.Tick();
 
                 if (!consoleRegistered && ConsoleScript.instance != null && ConsoleScript.Commands.Count > 0)
@@ -372,7 +461,7 @@ namespace Nearsighted
             ApplyConsoleLocalization();
         }
 
-        /// <summary>切语言后同步控制台命令的说明文字。</summary>
+        ///<summary>切语言后同步控制台命令的说明文字。</summary>
         private static void ApplyConsoleLocalization()
         {
             Command cmd = nearsightedCommand;
@@ -388,13 +477,13 @@ namespace Nearsighted
             catch { }
         }
 
-        /// <summary>往游戏控制台发一条带颜色的本地化消息。</summary>
+        ///<summary>往游戏控制台发一条带颜色的本地化消息。</summary>
         private static void Alert(string key, params object[] args)
         {
             LogToGameConsole("<color=green>[Nearsighted] " + ModLocale.Fmt(key, args) + "</color>");
         }
 
-        /// <summary>把配置项说明刷成当前语言；save=true 时顺便把 .cfg 重写一遍。</summary>
+        ///<summary>把配置项说明刷成当前语言；save=true 时顺便把 .cfg 重写一遍。</summary>
         private void ApplyConfigLocalization(bool save)
         {
             if (localizedEntries == null || localizedEntryKeys == null) return;
@@ -415,7 +504,7 @@ namespace Nearsighted
             catch (Exception e) { Log?.LogWarning("[Nearsighted] " + ModLocale.Fmt("log.configSaveFailed", e.Message)); }
         }
 
-        /// <summary>BepInEx 没有公开 setter，这里按版本依次尝试几种写法。</summary>
+        ///<summary>BepInEx 没有公开 setter，这里按版本依次尝试几种写法。</summary>
         private static bool SetEntryDescription(ConfigEntryBase entry, string text)
         {
             if (entry == null || string.IsNullOrEmpty(text)) return false;
@@ -470,7 +559,7 @@ namespace Nearsighted
 
                 Dictionary<int, List<string>> autofill = new Dictionary<int, List<string>>();
 
-                autofill.Add(0, new List<string> { "nearsightedness_prescription", "nightvision", "lightlevel", "falldmg", "trigger_daze" , "Current_parameters", "lights" });
+                autofill.Add(0, new List<string> { "nearsightedness_prescription", "nightvision", "lightlevel", "falldmg", "trigger_daze" , "current_parameters", "lights" });
 
                 Command cmd = new Command(
                     "nearsighted",
@@ -479,7 +568,7 @@ namespace Nearsighted
                     {
                         if (args.Length >= 2)
                         {
-                            if (args[1] == "Current_parameters")
+                            if (args[1] == "current_parameters")
                             {
                                 Alert("console.parameters",
                                     NearsightedManager.Instance.CurrentNearsightedness,
