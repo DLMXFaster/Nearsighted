@@ -1,6 +1,7 @@
 # Nearsighted
 
 > Version: **Beta v0.7.5** | Requires: **BepInEx 5** + **CUCoreLib** | Platform: Unity 2022.3 / URP 14
+> Nexus Mods: https://www.nexusmods.com/scavprototype/mods/1169
 
 <img width="1280" height="640" alt="Nearsighted" src="https://github.com/user-attachments/assets/ce9bb62e-4ece-401f-85d4-ef8a4eabde17" />
 
