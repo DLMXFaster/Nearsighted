@@ -1,11 +1,10 @@
 # Nearsighted
 
-> Version: **Beta v0.7.5** | Requires: **BepInEx 5** + **CUCoreLib** | Platform: Unity 2022.3 / URP 14
+> Version: **Beta v0.8.0** | Requires: **BepInEx 5** + **CUCoreLib**
 
 > **Nexus Mods: https://www.nexusmods.com/scavprototype/mods/1169**
 
-> 中国玩家看这里：https://wwbbd.lanzn.com/ieIKo4jfavmh 密码:4o5q
-
+> 中国玩家看这里：https://wwbbd.lanzn.com/iEQ834jkazfe 密码:b61t
 <img width="1280" height="640" alt="Nearsighted" src="https://github.com/user-attachments/assets/ce9bb62e-4ece-401f-85d4-ef8a4eabde17" />
 
 ---
@@ -130,7 +129,23 @@ Config file: `BepInEx/config/Beta_v0.7.5_Nearsighted.cfg`
 | Multipliers | `NearsightednessGainMultiplier` | 1.0 | Myopia gain multiplier |
 | Multipliers | `NightvisionGainMultiplier` | 1.0 | Night vision gain multiplier |
 | CloseRange | `CloseRangeSet` | 1.0 | Close-range detection range multiplier (10 blocks baseline) |
-| Light | `MinLightLevel` | 0.15 | Light threshold: total intensity needed to count as "in light". Lower values make darkness easier to reach |
+| Light | `MinLightLevel` | 0.15 | Light threshold: total intensity needed to count as "in light". Lower values make darkness easier to reach (game ambient light is 0 / 0.12 / 0.4 / 0.7) |
+| Fragile | `BreakFallDistance` | 5 | Fall height in blocks where glasses and lenses start taking damage. Carried items only break on landings that ragdoll the player; dropped items break on impact |
+| Fragile | `MaxFallDistance` | 10 | Fall height in blocks at which glasses and lenses lose all condition |
+| Compatibility | `MultiplayerSupport` | true | Enable multiplayer compatibility: resolve the local player body and sync config through CUCoreLib MultiplayerApi |
+| Compatibility | `SyncConfigInMultiplayer` | true | Sync config to other players in multiplayer (host wins) |
+| Compatibility | `HostOnlyShards` | true | In multiplayer only the host spawns glass shards, avoiding duplicates |
+| Compatibility | `PreferLocalPlayerBody` | true | Prefer the local player body resolved by MultiplayerApi in multiplayer |
+| Compatibility | `HostOnlyWorldItemDamage` | true | In multiplayer only the host applies fall damage to world items (dropped glasses etc.), avoiding desync |
+| Effects | `EnableBlurEffect` | true | Enable the nearsightedness blur post-process |
+| Effects | `BlurAtZero` | 15 | Max blur radius at 0 nearsightedness, in pixels |
+| Effects | `BlurAtMax` | 50 | Max blur radius at 1.0 nearsightedness, in pixels |
+| Effects | `GlobalBlurStart` | 0.66 | Nearsightedness level where full-screen blur starts |
+| Effects | `BlackoutStart` | 1.0 | Nearsightedness level where blackout (blindness) starts |
+| Effects | `BeamWidth` | 0.3 | Width of the clear vision beam, in UV units |
+| Effects | `NightvisionStrength` | 1.0 | Night vision effect strength multiplier |
+| Effects | `ClearRadius` | 3 | Radius of the clear circle around the player, in world units |
+
 
 Config descriptions are localized too. After a language switch, the comments in the `.cfg` are rewritten the next time the file is saved.
 
@@ -164,6 +179,6 @@ The command name and subcommand identifiers stay in English so autocomplete keep
 
 ## Version
 
-Current version: **Beta v0.7.5**
+Current version: **Beta v0.8.0**
 Plugin GUID: `Beta_v0.7.5_Nearsighted`
 Dependencies: BepInEx 5.x, CUCoreLib 1.x
