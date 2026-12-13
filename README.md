@@ -1,11 +1,20 @@
-# Nearsighted
+# Nearsighted Mod
+<div align="center">
+<a href="https://www.nexusmods.com/scavprototype/mods/1169">
+<img alt="Nearsighted" width="1280" height="640" src="https://github.com/user-attachments/assets/ce9bb62e-4ece-401f-85d4-ef8a4eabde17" />
+</a>
+</div>
 
-> Version: **Beta v0.8.0** | Requires: **BepInEx 5** + **CUCoreLib**
+<div align="center">
 
-> **Nexus Mods: https://www.nexusmods.com/scavprototype/mods/1169**
+[![Latest Release](https://img.shields.io/github/v/release/DLMXFaster/Nearsighted?style=flat-square&include_prereleases&logo=github&label=Version)](https://github.com/DLMXFaster/Nearsighted/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/DLMXFaster/Nearsighted/total?style=flat-square&color=blue&logo=github&label=Downloads)](https://github.com/DLMXFaster/Nearsighted/releases)
+[![NexusMods](https://img.shields.io/badge/NexusMods-1169-orange?style=flat-square)](https://www.nexusmods.com/scavprototype/mods/1169)
+[![Game Version](https://img.shields.io/badge/Game_Version-v1.0-darkgreen?style=flat-square&logo=steam)](https://store.steampowered.com/app/4576490)
 
-> 中国玩家看这里：https://wwbbd.lanzn.com/iEQ834jkazfe 密码:b61t
-<img width="1280" height="640" alt="Nearsighted" src="https://github.com/user-attachments/assets/ce9bb62e-4ece-401f-85d4-ef8a4eabde17" />
+[![BepInEx](https://img.shields.io/badge/BepInEx-5.4.x-yellow?style=flat-square)](https://github.com/BepInEx/BepInEx/releases)
+[![CUCoreLib](https://img.shields.io/badge/CUCoreLib-1.2%2B-blueviolet?style=flat-square)](https://www.nexusmods.com/scavprototype/search?gsearch=CUCoreLib)
+</div>
 
 ---
 
@@ -180,5 +189,5 @@ The command name and subcommand identifiers stay in English so autocomplete keep
 ## Version
 
 Current version: **Beta v0.8.0**
-Plugin GUID: `Beta_v0.7.5_Nearsighted`
+Plugin GUID: `Beta_v0.8.0_Nearsighted`
 Dependencies: BepInEx 5.x, CUCoreLib 1.x
