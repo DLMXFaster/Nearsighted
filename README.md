@@ -16,6 +16,11 @@
 [![CUCoreLib](https://img.shields.io/badge/CUCoreLib-1.2%2B-blueviolet?style=flat-square)](https://www.nexusmods.com/scavprototype/search?gsearch=CUCoreLib)
 </div>
 
+Email address:
+QQ: 2494186968@qq.com
+Outlook: bilibili_dlmx@outlook.com
+<img width="128" height="128" alt="2fbbd3a58a166c653fe2590ffb83d922" src="https://github.com/user-attachments/assets/c9628656-bc4b-4ac8-8710-157931c8b105" />
+
 ---
 
 ## Introduction
