@@ -4,7 +4,7 @@
 
 > **Nexus Mods: https://www.nexusmods.com/scavprototype/mods/1169**
 
-> 中国人看这里：https://wwbbd.lanzn.com/ieIKo4jfavmh 密码:4o5q
+> 中国玩家看这里：https://wwbbd.lanzn.com/ieIKo4jfavmh 密码:4o5q
 
 <img width="1280" height="640" alt="Nearsighted" src="https://github.com/user-attachments/assets/ce9bb62e-4ece-401f-85d4-ef8a4eabde17" />
 
