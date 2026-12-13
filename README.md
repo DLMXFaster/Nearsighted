@@ -24,6 +24,7 @@ Outlook: bilibili_dlmx@outlook.com
 ---
 
 ## Introduction
+> Already compatible with CasualtiesMP (Casualties-Together).
 
 Nearsighted adds two physiological systems to *Casualties: Unknown*: **myopia** and **night vision**. What you do in the game now changes how you see it. Spend too long focusing on things at arm's length and your eyesight slowly degrades; spend enough time in the dark and your eyes adapt.
 
@@ -193,6 +194,12 @@ The command name and subcommand identifiers stay in English so autocomplete keep
 
 ## Version
 
-Current version: **Beta v0.8.0**
-Plugin GUID: `Beta_v0.8.0_Nearsighted`
-Dependencies: BepInEx 5.x, CUCoreLib 1.x
+> Current version: **Beta v0.8.0**
+
+> Plugin GUID: `Beta_v0.8.0_Nearsighted`
+
+> Dependencies: BepInEx 5.x, CUCoreLib 1.x
+
+**Would you be willing to support me? Then go ahead and download my mod!**
+
+<img width="128" height="128" alt="42569bf3dccc62b6ac37abf214649fa2" src="https://github.com/user-attachments/assets/d78d4764-e8d8-4551-a4c2-c06382772dcf" />
