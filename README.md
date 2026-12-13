@@ -133,7 +133,7 @@ All recipes are known by default and appear under their respective categories.
 
 ## Configuration
 
-Config file: `BepInEx/config/Beta_v0.7.5_Nearsighted.cfg`
+Config file: `BepInEx/config/Beta_<version>_Nearsighted.cfg`
 
 | Section | Key | Default | Description |
 |---|---|---|---|
