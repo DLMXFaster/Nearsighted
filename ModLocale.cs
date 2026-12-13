@@ -310,8 +310,21 @@ namespace Nearsighted
             builtinZh["config.light.minlightlevel.desc"] = "光照判定阈值：光源打到玩家身上的强度总和达到该值才算“在光里”。游戏环境光强度是 0 / 0.12 / 0.4 / 0.7；调低更容易判为黑暗（夜视更容易涨）。";
             builtinZh["config.fragile.breakDistance.desc"] = "摔落多少格后开始损坏眼镜／镜片（随身物品只在触发布娃娃的落地时结算，丢出去的物品落地即结算）";
             builtinZh["config.fragile.maxDistance.desc"] = "摔到多少格时眼镜／镜片耐久直接掉满";
+            builtinZh["config.compat.multiplayer.desc"] = "启用联机兼容：通过 CUCoreLib 的 MultiplayerApi 获取本地玩家身体、同步配置";
+            builtinZh["config.compat.syncConfig.desc"] = "联机时同步配置（以主机为准）";
+            builtinZh["config.compat.hostOnlyShards.desc"] = "联机时只有主机生成玻璃碎片，避免各客户端重复生成";
+            builtinZh["config.compat.localBody.desc"] = "联机时优先使用 MultiplayerApi 解析出的本地玩家身体";
+            builtinZh["config.compat.hostOnlyWorldItems.desc"] = "联机时只有主机结算世界物品（丢出去的眼镜等）的摔落耐久，避免各端不一致";
+            builtinZh["config.effects.enable.desc"] = "是否启用近视模糊后期效果";
+            builtinZh["config.effects.blurZero.desc"] = "近视 0 时的最大模糊半径";
+            builtinZh["config.effects.blurMax.desc"] = "近视 1.0 时的最大模糊半径";
+            builtinZh["config.effects.globalStart.desc"] = "全屏模糊开始出现的近视度";
+            builtinZh["config.effects.blackoutStart.desc"] = "开始黑屏（失明）的近视度";
+            builtinZh["config.effects.beamWidth.desc"] = "清晰视野光柱的宽度（UV 单位）";
+            builtinZh["config.effects.nightvision.desc"] = "夜视效果的强度倍率";
+            builtinZh["config.effects.clearRadius.desc"] = "玩家周围清晰圆的半径（世界单位）";
 
-            builtinZh["log.loading"] = "Nearsighted 载入中… (Beta v0.7.5)";
+            builtinZh["log.loading"] = "Nearsighted 载入中… (Beta v0.8.0)";
             builtinZh["log.locale.loaded"] = "已加载语言文件: {0}";
             builtinZh["log.locale.fallback"] = "找不到 \"Nearsighted {0}.json\"，已回退到中文。";
             builtinZh["log.locale.chinese"] = "使用中文文本（{0}）。";
@@ -339,6 +352,9 @@ namespace Nearsighted
             builtinZh["log.glasses.on"] = "戴上{0}，近视矫正 +{1:F1}。";
             builtinZh["log.glasses.off"] = "摘下{0}，近视矫正失效。";
             builtinZh["log.shardSpawnFailed"] = "生成玻璃碎片失败: {0}";
+            builtinZh["log.mpSyncRegistered"] = "已注册联机配置同步。";
+            builtinZh["log.mpSyncFailed"] = "注册联机配置同步失败: {0}";
+            builtinZh["log.mpSyncApplied"] = "已应用主机的联机配置。";
 
             builtinZh["console.desc"] = "控制近视或夜视参数。";
             builtinZh["console.parameters"] = "目前参数：\n近视度: {0}\n夜视度: {1}\n清晰最大距离: {2}\n光照水平: {3}\n主要光源: {4}";

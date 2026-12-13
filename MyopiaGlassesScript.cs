@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using CUCoreLib;
 
 namespace Nearsighted
@@ -7,6 +7,7 @@ namespace Nearsighted
     {
         private Item item;
         private bool isCurrentlyWorn = false;
+        private bool appliedBonus = false;
         private float prescriptionBonus = 0.5f; //默认减免值
 
         private void Awake()
@@ -38,23 +39,36 @@ namespace Nearsighted
             {
                 //刚戴上眼镜，给予近视减免加成
                 isCurrentlyWorn = true;
-                NearsightedManager.Instance.GlassesBonus = prescriptionBonus;
-                Plugin.Log?.LogInfo("[Nearsighted] " + ModLocale.Fmt("log.glasses.on", ModLocale.Tr("item." + item.id + ".name"), prescriptionBonus));
+
+                //联机时其他玩家身上的眼镜不能影响本地玩家
+                Body owner = item.transform.GetComponentInParent<Body>();
+                if (NearsightedManager.Instance.IsLocalBody(owner))
+                {
+                    appliedBonus = true;
+                    NearsightedManager.Instance.GlassesBonus = prescriptionBonus;
+                    Plugin.Log?.LogInfo("[Nearsighted] " + ModLocale.Fmt("log.glasses.on", ModLocale.Tr("item." + item.id + ".name"), prescriptionBonus));
+                }
             }
             else if (!isWorn && isCurrentlyWorn)
             {
                 //刚摘下眼镜，移除近视减免加成
                 isCurrentlyWorn = false;
-                NearsightedManager.Instance.GlassesBonus = 0f;
-                Plugin.Log?.LogInfo("[Nearsighted] " + ModLocale.Fmt("log.glasses.off", ModLocale.Tr("item." + item.id + ".name")));
+
+                if (appliedBonus)
+                {
+                    appliedBonus = false;
+                    NearsightedManager.Instance.GlassesBonus = 0f;
+                    Plugin.Log?.LogInfo("[Nearsighted] " + ModLocale.Fmt("log.glasses.off", ModLocale.Tr("item." + item.id + ".name")));
+                }
             }
         }
 
         private void OnDestroy()
         {
             //物品被销毁或丢弃时，确保清除加成
-            if (isCurrentlyWorn && NearsightedManager.Instance != null)
+            if (appliedBonus && NearsightedManager.Instance != null)
             {
+                appliedBonus = false;
                 NearsightedManager.Instance.GlassesBonus = 0f;
             }
         }

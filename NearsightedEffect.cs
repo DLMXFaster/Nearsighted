@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.Rendering;
 using System.IO;
 
@@ -43,6 +43,7 @@ namespace Nearsighted
 
         private void OnBeginCameraRendering(ScriptableRenderContext context, Camera camera)
         {
+            if (!Plugin.Cfg_EnableBlurEffect) return;
             if (camera != targetCamera || blurMat == null) return;
 
             if (camera.targetTexture == null)
@@ -54,6 +55,7 @@ namespace Nearsighted
 
         private void OnEndCameraRendering(ScriptableRenderContext context, Camera camera)
         {
+            if (!Plugin.Cfg_EnableBlurEffect) return;
             if (camera != targetCamera || blurMat == null) return;
             if (camera.targetTexture == null || camera.targetTexture != tempRT) return;
 
@@ -75,20 +77,24 @@ namespace Nearsighted
                 blurMat.SetVector("_StartUV", startUV);
                 blurMat.SetVector("_EndUV", endUV);
                 blurMat.SetFloat("_PlayerRadiusUV", worldRadiusUV);
-                blurMat.SetFloat("_BeamWidthUV", 0.3f);
+                blurMat.SetFloat("_BeamWidthUV", Plugin.Cfg_BeamWidth);
 
                 float renderNearsightedness = Plugin.Cfg_EnableNearsighted ? mgr.CurrentNearsightedness : 0f;
 
-                float currentMaxBlur = Mathf.Lerp(15.0f, 50.0f, Mathf.Clamp01(renderNearsightedness));
+                float currentMaxBlur = Mathf.Lerp(Plugin.Cfg_BlurAtZero, Plugin.Cfg_BlurAtMax, Mathf.Clamp01(renderNearsightedness));
                 blurMat.SetFloat("_MaxBlurRadius", currentMaxBlur);
 
-                float globalBlur = Mathf.Clamp01((renderNearsightedness - 0.66f) / 0.34f);
+                float globalStart = Mathf.Clamp(Plugin.Cfg_GlobalBlurStart, 0f, 0.99f);
+                float globalBlur = Mathf.Clamp01((renderNearsightedness - globalStart) / Mathf.Max(0.01f, 1f - globalStart));
                 blurMat.SetFloat("_GlobalBlurWeight", globalBlur);
 
-                float blackoutWeight = Mathf.Clamp01(renderNearsightedness - 1.0f);
+                float blackoutStart = Mathf.Clamp(Plugin.Cfg_BlackoutStart, 0f, 1.99f);
+                float blackoutWeight = Mathf.Clamp01(renderNearsightedness - blackoutStart);
                 blurMat.SetFloat("_BlackoutWeight", blackoutWeight);
 
-                float nightvisionWeight = Plugin.Cfg_EnableNightvision ? (mgr.CurrentNightvision / Mathf.Max(mgr.NightvisionMax, 0.01f)) : 0f;
+                float nightvisionWeight = Plugin.Cfg_EnableNightvision
+                    ? Mathf.Clamp01(mgr.CurrentNightvision / Mathf.Max(mgr.NightvisionMax, 0.01f) * Plugin.Cfg_NightvisionStrength)
+                    : 0f;
                 blurMat.SetFloat("_NightvisionWeight", nightvisionWeight);
             }
 

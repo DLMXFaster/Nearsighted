@@ -1,5 +1,7 @@
 using UnityEngine;
 using CUCoreLib.Registries;
+using CUCoreLib.Networking;
+using Newtonsoft.Json.Linq;
 using System.Reflection;
 using System;
 using System.Collections;
@@ -12,6 +14,9 @@ namespace Nearsighted
 {
     public class NearsightedManager : MonoBehaviour
     {
+        ///<summary>联机频道：客户端请求主机生成玻璃碎片。</summary>
+        internal const string ShardSpawnChannel = "nearsighted.shards";
+
         public string[] GlowThings = { "headlamp", "flashlight", "emergencylight", "makeshiftheadlamp", "lightbulb", "light", "lantern", "torch", "campfire", "glowplant", "glowplantfruit", "glowshroom", "mushroomtree", "roselight", "sandrose", "emissivecrystal", "emissivecrystalshard", "oxygencrystal", "crystallinehollow", "lumalgae", "dropcapsule", "minifleshrebuilder", "bioluminescentsight", };
 
         public static NearsightedManager Instance { get; private set; }
@@ -135,6 +140,9 @@ namespace Nearsighted
         private Vector2 endVelocity = Vector2.zero;
         private Vector2 smoothedEndWorldPos;
 
+        ///<summary>联机时 MultiplayerApi 解析出的本地玩家身体；单机下等于 playerCamera.body。</summary>
+        public Body LocalBody { get; private set; }
+
         [Header("Focus Feel Settings")]
         public float beamLengthSmoothTime = 0.1f;
 
@@ -145,6 +153,7 @@ namespace Nearsighted
             if (Plugin.Cfg_MinLightLevel > 0f) MinLightLevel = Plugin.Cfg_MinLightLevel; 
             if (Plugin.Cfg_GlassesBreakFallDistance > 0f) GlassesBreakFallDistance = Plugin.Cfg_GlassesBreakFallDistance;
             if (Plugin.Cfg_GlassesMaxFallDistance > 0f) GlassesMaxFallDistance = Plugin.Cfg_GlassesMaxFallDistance;
+            if (Plugin.Cfg_ClearRadius > 0f) PlayerRadiusWorld = Plugin.Cfg_ClearRadius;
         }
         public void Initialize(PlayerCamera pc, Camera c) { playerCamera = pc; GameCamera = c; }
 
@@ -198,6 +207,8 @@ namespace Nearsighted
         private void Update()
         {
             if (playerCamera == null || playerCamera.body == null || GameCamera == null) return;
+
+            LocalBody = ResolveLocalBody();
 
             NearsightedStatus nearStatus = null;
             NightvisionStatus nightStatus = null;
@@ -377,7 +388,7 @@ namespace Nearsighted
 
             if (Plugin.Cfg_EnableNightvision)
             {
-                bool playerHasLight = HasUsableLight(playerCamera.body);
+                bool playerHasLight = HasUsableLight(LocalBody ?? playerCamera.body);
 
                 bool isInDarkness = !isInLight && !playerHasLight;
 
@@ -416,10 +427,35 @@ namespace Nearsighted
             UpdateMoodles();
         }
 
+        ///<summary>判断某个身体是不是本地玩家（联机时用来忽略其他玩家的物品）。</summary>
+        public bool IsLocalBody(Body body)
+        {
+            if (body == null) return false;
+
+            Body local = LocalBody != null ? LocalBody : (playerCamera != null ? playerCamera.body : null);
+            return body == local;
+        }
+
+        ///<summary>优先用 MultiplayerApi 的本地玩家身体（联机时更可靠），否则用相机身体。</summary>
+        private Body ResolveLocalBody()
+        {
+            if (Plugin.Cfg_MultiplayerSupport && Plugin.Cfg_PreferLocalBody)
+            {
+                try
+                {
+                    if (MultiplayerApi.IsRunning && MultiplayerApi.TryGetLocalBody(out var mpBody) && mpBody != null)
+                        return mpBody;
+                }
+                catch { }
+            }
+
+            return playerCamera.body;
+        }
+
         ///<summary>跟踪玩家自己的下落高度，只在触发布娃娃时结算（由 Ragdoll 补丁回调）。</summary>
         private void TrackFalls()
         {
-            Body body = playerCamera.body;
+            Body body = LocalBody ?? playerCamera.body;
             if (body == null) return;
 
             if (!fallInitialized)
@@ -453,7 +489,7 @@ namespace Nearsighted
         ///</summary>
         public void OnBodyRagdolled(Body body)
         {
-            if (playerCamera == null || body == null || body != playerCamera.body) return;
+            if (playerCamera == null || body == null || body != (LocalBody ?? playerCamera.body)) return;
             if (!fallInitialized || fallGraceTimer > 0f) return;
             if (fallAirTime < 0.2f) return;
             if (body.currentClimbable != null) return;      //爬梯子下来不算
@@ -487,12 +523,13 @@ namespace Nearsighted
 
         private void DamageCarriedFragileItems(float fallHeight)
         {
-            if (playerCamera == null || playerCamera.body == null) return;
+            Body localBody = LocalBody ?? playerCamera.body;
+            if (localBody == null) return;
 
             int height = Mathf.RoundToInt(fallHeight);
             int damaged = 0;
 
-            foreach (var item in playerCamera.body.GetComponentsInChildren<Item>(true))
+            foreach (var item in localBody.GetComponentsInChildren<Item>(true))
             {
                 if (item == null) continue;
                 if (ApplyFragileDamage(item, fallHeight)) damaged++;
@@ -502,8 +539,62 @@ namespace Nearsighted
                 Plugin.Log.LogInfo(Loc("fragile.fall.none", height));
         }
 
-        ///<summary>在指定位置生成玻璃碎片，用于打碎玻璃方块和摔碎玻璃制品。</summary>
+        ///<summary>联机时默认只让主机生成碎片，避免每个客户端各刷一份。</summary>
+        private static bool CanSpawnShards()
+        {
+            if (!Plugin.Cfg_MultiplayerSupport || !Plugin.Cfg_HostOnlyShards) return true;
+
+            try
+            {
+                if (!MultiplayerApi.IsRunning) return true;
+                return MultiplayerApi.IsServer || !MultiplayerApi.IsClient;
+            }
+            catch { return true; }
+        }
+
+        ///<summary>联机但只是客户端（不是主机）。</summary>
+        private static bool IsPureClient()
+        {
+            try
+            {
+                return Plugin.Cfg_MultiplayerSupport && MultiplayerApi.IsRunning &&
+                       MultiplayerApi.IsClient && !MultiplayerApi.IsServer;
+            }
+            catch { return false; }
+        }
+
+        ///<summary>打碎原版玻璃方块时用：只由主机生成，避免重复。</summary>
         public static void SpawnGlassShards(Vector2 pos, int minCount, int maxCount)
+        {
+            if (!CanSpawnShards()) return;
+
+            SpawnShardsLocal(pos, minCount, maxCount);
+        }
+
+        ///<summary>本地玩家的玻璃制品碎了：客户端请主机代生成，主机直接生成。</summary>
+        public static void SpawnGlassShardsFromItem(Vector2 pos, int minCount, int maxCount)
+        {
+            if (IsPureClient())
+            {
+                try
+                {
+                    MultiplayerApi.SendToServer(ShardSpawnChannel, new JObject
+                    {
+                        ["x"] = pos.x,
+                        ["y"] = pos.y,
+                        ["min"] = minCount,
+                        ["max"] = maxCount
+                    });
+                }
+                catch { }
+                return;
+            }
+
+            SpawnShardsLocal(pos, minCount, maxCount);
+        }
+
+        ///<summary>主机侧真正生成碎片。</summary>
+        public static void SpawnShardsLocal(Vector2 pos, int minCount, int maxCount)
         {
             int min = Mathf.Max(1, minCount);
             int max = Mathf.Max(min, maxCount);
@@ -512,9 +603,32 @@ namespace Nearsighted
             for (int i = 0; i < count; i++)
             {
                 Vector2 offset = UnityEngine.Random.insideUnitCircle * 0.35f;
-                try { Utils.Create("glass_shard", pos + offset, 0f); }
+                try
+                {
+                    GameObject shard = Utils.Create("glass_shard", pos + offset, 0f);
+                    RegisterSpawnedItem(shard);
+                }
                 catch (Exception e) { Plugin.Log?.LogWarning("[Nearsighted] " + ModLocale.Fmt("log.shardSpawnFailed", e.Message)); }
             }
+        }
+
+        ///<summary>联机时把主机生成的物品登记到网络对象表，否则其他玩家看不到。</summary>
+        private static void RegisterSpawnedItem(GameObject obj)
+        {
+            if (obj == null || !Plugin.Cfg_MultiplayerSupport) return;
+
+            try
+            {
+                if (!MultiplayerApi.IsAvailable || !MultiplayerApi.IsServer) return;
+
+                var registryType = MultiplayerApi.ResolveKrokMpType("NetObjectRegistry");
+                if (registryType == null) return;
+
+                var method = MultiplayerApi.FindKrokMpMethod(registryType, "Server_EnsureItemIsNetworkRegistered", new[] { typeof(GameObject) })
+                             ?? MultiplayerApi.FindKrokMpMethod(registryType, "Server_EnsureItemNetworkRegistered", new[] { typeof(GameObject) });
+                method?.Invoke(null, new object[] { obj });
+            }
+            catch { }
         }
 
         ///<summary>对单个易碎物品结算一次摔落损耗；返回是否真的扣了耐久。</summary>
@@ -536,7 +650,7 @@ namespace Nearsighted
             item.condition = Mathf.Max(0f, before - loss);
 
             //碎掉时必掉玻璃碎片，最多 4 个
-            if (before > 0f && item.condition <= 0f) SpawnGlassShards(item.transform.position, 1, 4);
+            if (before > 0f && item.condition <= 0f) SpawnGlassShardsFromItem(item.transform.position, 1, 4);
 
             int height = Mathf.RoundToInt(fallHeight);
             string itemName = Loc("item." + item.id + ".name");
@@ -548,9 +662,24 @@ namespace Nearsighted
             return true;
         }
 
+        ///<summary>联机时世界物品的摔落损耗只由主机结算，避免各端耐久不一致。</summary>
+        private static bool CanModifyWorldItems()
+        {
+            if (!Plugin.Cfg_MultiplayerSupport || !Plugin.Cfg_HostOnlyWorldItems) return true;
+
+            try
+            {
+                if (!MultiplayerApi.IsRunning) return true;
+                return MultiplayerApi.IsServer || !MultiplayerApi.IsClient;
+            }
+            catch { return true; }
+        }
+
         ///<summary>世界里的易碎物品（丢出去、掉落、被弹飞的）也会摔坏。</summary>
         private void TrackFragileItemFalls()
         {
+            if (!CanModifyWorldItems()) return;
+
             if (Time.unscaledTime < nextItemScan) return;
             nextItemScan = Time.unscaledTime + 0.05f;
 
@@ -651,7 +780,7 @@ namespace Nearsighted
             for (int i = 0; i < hits.Length; i++)
             {
                 Collider2D c = hits[i];
-                if (c == null || c.transform.IsChildOf(playerCamera.body.transform)) continue;
+                if (c == null || c.transform.IsChildOf((LocalBody ?? playerCamera.body).transform)) continue;
                 if (IsGlowCollider(c)) { cachedNearGlow = true; break; }
             }
             return cachedNearGlow;
