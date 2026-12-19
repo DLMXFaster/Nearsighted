@@ -71,13 +71,13 @@ namespace Nearsighted
 
         [Header("眼镜易碎")]
         [Tooltip("摔落多少格后开始损坏眼镜/镜片（只有触发布娃娃的落地才结算）")]
-        public float GlassesBreakFallDistance = 5f;
+        public float GlassesBreakFallDistance = 10f;
 
         [Tooltip("摔到多少格时眼镜直接碎掉")]
-        public float GlassesMaxFallDistance = 10f;
+        public float GlassesMaxFallDistance = 20f;
 
         [Tooltip("起步掉多少耐久（0.5 = 50%）")]
-        public float GlassesMinDamage = 0.5f;
+        public float GlassesMinDamage = 0.01f;
 
         [Tooltip("最高掉多少耐久（1 = 100%）")]
         public float GlassesMaxDamage = 1f;
@@ -102,9 +102,6 @@ namespace Nearsighted
         private readonly HashSet<string> glowNames = new HashSet<string>();
         private bool cachedNearGlow;
         private float glowCheckTimer;
-        private bool lastIsInLight;
-        private float lightDumpTimer = 3f;
-        private bool lightDumpDone;
         private int lastMyopiaStage = -1;
         private bool nightvisionStateInitialized;
         private bool lastNightvisionOn;
@@ -245,28 +242,6 @@ namespace Nearsighted
                                                  RequireLightLineOfSight, LightObstacleMask);
             if (!isInLight && CountBloomAsLight && CheckNearGlow(playerPos2D)) isInLight = true;
 
-            //调试日志：状态翻转时打一条，带上光照强度和主要光源，验证完可删
-            if (isInLight != lastIsInLight)
-            {
-                lastIsInLight = isInLight;
-                Plugin.Log.LogInfo("[Nearsighted] " + Loc("log.isInLight", isInLight, LightProbe.LastLevel,
-                    LightProbe.LastSource ?? ModLocale.Tr("console.none")));
-            }
-
-            //启动 3 秒后做一次光源普查，确认到底是谁在“照亮”玩家
-            if (!lightDumpDone)
-            {
-                lightDumpTimer -= Time.deltaTime;
-                if (lightDumpTimer <= 0f)
-                {
-                    lightDumpDone = true;
-                    var dump = new List<string>();
-                    LightProbe.DescribeNearbyLights(playerPos2D, 60f, 15, dump);
-                    Plugin.Log.LogInfo("[Nearsighted] " + Loc("log.lightDumpHeader", LightProbe.LastLevel, MinLightLevel, dump.Count));
-                    for (int i = 0; i < dump.Count; i++) Plugin.Log.LogInfo("    " + dump[i]);
-                }
-            }
-
             TrackFalls();
             TrackFragileItemFalls();
 
@@ -347,7 +322,7 @@ namespace Nearsighted
                 catch { }
             }
 
-            if (Plugin.Cfg_EnableNearsighted)
+            if (Plugin.Cfg_EnableNearsighted && !NearsightedUI.Visible)
             {
                 if (focusRayLength <= CloseRange * Plugin.Cfg_CloseRange)
                 {
@@ -506,13 +481,14 @@ namespace Nearsighted
         }
 
         ///<summary>易碎物品的“脆度”倍率：数字越大，同样高度掉得越多（越差的越容易碎）。</summary>
-        private static readonly Dictionary<string, float> FragileItems = new Dictionary<string, float>
+        internal static readonly Dictionary<string, float> FragileItems = new Dictionary<string, float>
         {
             { "myopia_glasses", 1.25f },            //差一点的眼镜
             { "advanced_myopia_glasses", 0.75f },   //好一点的眼镜
             { "thin_lens", 1.3f },                  //薄的镜片
             { "thick_lens", 0.85f },                //厚的镜片
-            { "glass_sword", 0.25f }                //玻璃剑：比高级眼镜耐摔 3 倍（0.75 / 3）
+            { "glass_sword", 0.25f },               //玻璃剑：比高级眼镜耐摔 3 倍（0.75 / 3）
+            { "glass_pickaxe", 0.25f }              //玻璃镐：同玻璃剑
         };
 
         ///<summary>调试用：直接按指定高度结算一次，控制台 nearsighted falldmg 5 就能触发。</summary>
@@ -642,15 +618,16 @@ namespace Nearsighted
 
             float maxDistance = Mathf.Max(GlassesMaxFallDistance, GlassesBreakFallDistance + 0.01f);
             float t = Mathf.InverseLerp(GlassesBreakFallDistance, maxDistance, fallHeight);
-            float baseLoss = Mathf.Lerp(GlassesMinDamage, GlassesMaxDamage, t);
+            float baseLoss = Mathf.Lerp(GlassesMinDamage, GlassesMaxDamage, t * t);
             if (baseLoss <= 0f) return false;
 
             float before = item.condition;
             float loss = Mathf.Clamp01(baseLoss * fragility);
             item.condition = Mathf.Max(0f, before - loss);
 
-            //碎掉时必掉玻璃碎片，最多 4 个
-            if (before > 0f && item.condition <= 0f) SpawnGlassShardsFromItem(item.transform.position, 1, 4);
+            //碎掉时必掉玻璃碎片，最多 4 个；会用坏销毁的工具（destroyAtZeroCondition）交给 Item.Update 的补丁处理，避免重复
+            if (before > 0f && item.condition <= 0f && (item.Stats == null || !item.Stats.destroyAtZeroCondition))
+                SpawnGlassShardsFromItem(item.transform.position, 1, 4);
 
             int height = Mathf.RoundToInt(fallHeight);
             string itemName = Loc("item." + item.id + ".name");
@@ -878,6 +855,7 @@ namespace Nearsighted
                 lastMyopiaStage = stage;
                 if (stage <= 0) Plugin.Log.LogInfo("[Nearsighted] " + Loc("log.moodle.none", n));
                 else Plugin.Log.LogInfo("[Nearsighted] " + Loc("log.moodle.myopia", n, Loc(GetMyopiaStageKey(stage))));
+                NearsightedApi.RaiseMyopiaStageChanged(LocalBody ?? playerCamera.body, n, stage);
             }
 
             bool nightvisionOn = CurrentNightvision > 0.1f;
@@ -890,6 +868,7 @@ namespace Nearsighted
             {
                 lastNightvisionOn = nightvisionOn;
                 Plugin.Log.LogInfo("[Nearsighted] " + Loc(nightvisionOn ? "log.moodle.nightvision" : "log.moodle.nightvisionOff", CurrentNightvision));
+                NearsightedApi.RaiseNightVisionStateChanged(LocalBody ?? playerCamera.body, CurrentNightvision);
             }
         }
 

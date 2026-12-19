@@ -3,6 +3,7 @@ using BepInEx.Logging;
 using BepInEx.Configuration;
 using HarmonyLib;
 using UnityEngine;
+using UnityEngine.Networking;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -16,7 +17,7 @@ using Unity.IO.LowLevel.Unsafe;
 
 namespace Nearsighted
 {
-    [BepInPlugin("Beta_v0.8.0_Nearsighted", "Nearsighted", "0.8.0")]
+    [BepInPlugin("NearsightedMod", "Nearsighted", "1.0.0")]
     [BepInDependency("net.cucorelib", "1.2")]
     [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
@@ -51,6 +52,12 @@ namespace Nearsighted
         public static ConfigEntry<float> BeamWidthSet;
         public static ConfigEntry<float> NightvisionStrengthSet;
         public static ConfigEntry<float> ClearRadiusSet;
+
+        //UI
+        public static ConfigEntry<KeyboardShortcut> UiToggleKey;
+
+        //更新检查
+        public static ConfigEntry<bool> CheckUpdatesSet;
 
 
         public static bool Cfg_EnableNearsighted;
@@ -87,9 +94,11 @@ namespace Nearsighted
 
         //控制台命令（切语言时要更新说明）
         private static Command nearsightedCommand;
+        private static ConsoleScript loggedConsole;
 
         //补丁实例
         private static Harmony harmony;
+        private static Plugin instance;
 
         //联机配置同步
         private static bool multiplayerSyncPending;
@@ -106,15 +115,21 @@ namespace Nearsighted
         public static Sprite IconRollWood;
         public static Sprite IconGlassSword;
         public static Sprite IconGlassShard;
+        public static Sprite IconGlassPickaxe;
 
         private void Awake()
         {
+            instance = this;
             Log = Logger;
 
             //语言文件：Nearsighted <语言>.json，和 DLL 同目录；缺文件时回退中文
             ModLocale.Initialize(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location));
 
             Log.LogInfo("[Nearsighted] " + ModLocale.Tr("log.loading"));
+
+            //新配置文件是否已存在（不存在时尝试从旧版本迁移）
+            bool newConfigExisted = false;
+            try { newConfigExisted = File.Exists(Config.ConfigFilePath); } catch { }
 
             //初始化配置文件（说明文字走 ModLocale，切语言时同步刷新）
             EnableNearsighted = Config.Bind("General", "EnableNearsighted", true, ModLocale.Tr("config.general.enableNearsighted.desc"));
@@ -127,8 +142,8 @@ namespace Nearsighted
             NightvisionGainMultiplier = Config.Bind("Multipliers", "NightvisionGainMultiplier", 1.0f, ModLocale.Tr("config.multipliers.nightvisionGain.desc"));
             CloseRangeSet = Config.Bind("CloseRange", "CloseRangeSet", 1.0f , ModLocale.Tr("config.closerange.desc"));
             MinLightLevelSet = Config.Bind("Light", "MinLightLevel", 0.15f, ModLocale.Tr("config.light.minlightlevel.desc"));
-            GlassesBreakFallDistanceSet = Config.Bind("Fragile", "BreakFallDistance", 5f, ModLocale.Tr("config.fragile.breakDistance.desc"));
-            GlassesMaxFallDistanceSet = Config.Bind("Fragile", "MaxFallDistance", 10f, ModLocale.Tr("config.fragile.maxDistance.desc"));
+            GlassesBreakFallDistanceSet = Config.Bind("Fragile", "BreakFallDistance", 10f, ModLocale.Tr("config.fragile.breakDistance.desc"));
+            GlassesMaxFallDistanceSet = Config.Bind("Fragile", "MaxFallDistance", 20f, ModLocale.Tr("config.fragile.maxDistance.desc"));
 
             //联机兼容
             MultiplayerSupportSet = Config.Bind("Compatibility", "MultiplayerSupport", true, ModLocale.Tr("config.compat.multiplayer.desc"));
@@ -147,6 +162,12 @@ namespace Nearsighted
             NightvisionStrengthSet = Config.Bind("Effects", "NightvisionStrength", 1f, ModLocale.Tr("config.effects.nightvision.desc"));
             ClearRadiusSet = Config.Bind("Effects", "ClearRadius", 3f, ModLocale.Tr("config.effects.clearRadius.desc"));
 
+            //UI
+            UiToggleKey = Config.Bind("UI", "ToggleKey", new KeyboardShortcut(KeyCode.F1), ModLocale.Tr("config.ui.toggleKey.desc"));
+
+            //更新检查
+            CheckUpdatesSet = Config.Bind("Update", "CheckForUpdates", true, ModLocale.Tr("config.update.check.desc"));
+
             localizedEntries = new ConfigEntryBase[]
             {
                 EnableNearsighted, EnableNightvision,
@@ -156,7 +177,8 @@ namespace Nearsighted
                 GlassesBreakFallDistanceSet, GlassesMaxFallDistanceSet,
                 MultiplayerSupportSet, SyncConfigSet, HostOnlyShardsSet, PreferLocalBodySet, HostOnlyWorldItemsSet,
                 EnableBlurEffectSet, BlurAtZeroSet, BlurAtMaxSet, GlobalBlurStartSet,
-                BlackoutStartSet, BeamWidthSet, NightvisionStrengthSet, ClearRadiusSet
+                BlackoutStartSet, BeamWidthSet, NightvisionStrengthSet, ClearRadiusSet,
+                UiToggleKey, CheckUpdatesSet
             };
             localizedEntryKeys = new string[]
             {
@@ -171,45 +193,27 @@ namespace Nearsighted
                 "config.effects.enable.desc", "config.effects.blurZero.desc",
                 "config.effects.blurMax.desc", "config.effects.globalStart.desc",
                 "config.effects.blackoutStart.desc", "config.effects.beamWidth.desc",
-                "config.effects.nightvision.desc", "config.effects.clearRadius.desc"
+                "config.effects.nightvision.desc", "config.effects.clearRadius.desc",
+                "config.ui.toggleKey.desc",
+                "config.update.check.desc"
             };
 
             ModLocale.LanguageChanged += OnLanguageChanged;
             ApplyConfigLocalization(false);
 
-            Cfg_EnableNearsighted = EnableNearsighted.Value;
-            Cfg_EnableNightvision = EnableNightvision.Value;
-            Cfg_MyopiaTimeMult = NearsightednessTimeMultiplier.Value;
-            Cfg_MyopiaGainMult = NearsightednessGainMultiplier.Value;
-            Cfg_NightTimeMult = NightvisionTimeMultiplier.Value;
-            Cfg_NightGainMult = NightvisionGainMultiplier.Value;
-            Cfg_CloseRange = CloseRangeSet.Value;
-            Cfg_MinLightLevel = MinLightLevelSet.Value;
-            Cfg_GlassesBreakFallDistance = GlassesBreakFallDistanceSet.Value;
-            Cfg_GlassesMaxFallDistance = GlassesMaxFallDistanceSet.Value;
+            if (!newConfigExisted) MigrateLegacyConfig();
 
-            Cfg_MultiplayerSupport = MultiplayerSupportSet.Value;
-            Cfg_SyncConfig = SyncConfigSet.Value;
-            Cfg_HostOnlyShards = HostOnlyShardsSet.Value;
-            Cfg_PreferLocalBody = PreferLocalBodySet.Value;
-            Cfg_HostOnlyWorldItems = HostOnlyWorldItemsSet.Value;
-
-            Cfg_EnableBlurEffect = EnableBlurEffectSet.Value;
-            Cfg_BlurAtZero = Mathf.Max(0f, BlurAtZeroSet.Value);
-            Cfg_BlurAtMax = Mathf.Max(0f, BlurAtMaxSet.Value);
-            Cfg_GlobalBlurStart = Mathf.Clamp(GlobalBlurStartSet.Value, 0f, 0.99f);
-            Cfg_BlackoutStart = Mathf.Clamp(BlackoutStartSet.Value, 0f, 1.99f);
-            Cfg_BeamWidth = Mathf.Max(0.01f, BeamWidthSet.Value);
-            Cfg_NightvisionStrength = Mathf.Max(0f, NightvisionStrengthSet.Value);
-            Cfg_ClearRadius = Mathf.Max(0.1f, ClearRadiusSet.Value);
-
-            multiplayerSyncPending = Cfg_MultiplayerSupport && Cfg_SyncConfig;
+            ApplyRuntimeConfig();
 
             try
             {
-                harmony = new Harmony("Beta_v0.8.0_Nearsighted");
+                harmony = new Harmony("NearsightedMod");
                 harmony.PatchAll(typeof(Patch_Body_Ragdoll));
                 harmony.PatchAll(typeof(Patch_Utils_Create_GlassShards));
+                harmony.PatchAll(typeof(Patch_Body_Attack_GlassToolSkillGuard));
+                harmony.PatchAll(typeof(Patch_Skills_AddExp_GlassToolSkillGuard));
+                harmony.PatchAll(typeof(Patch_Recipe_Visible_ModRecipes));
+                harmony.PatchAll(typeof(Patch_Item_Update_BreakShards));
             }
             catch (Exception e) { Log.LogWarning("[Nearsighted] " + ModLocale.Fmt("log.harmonyFailed", e.Message)); }
 
@@ -217,6 +221,7 @@ namespace Nearsighted
             RegisterItemsAndRecipes();
 
             StartCoroutine(ConstantCameraWatcher());
+            StartCoroutine(CheckForUpdatesWhenReady());
         }
 
         private void LoadAssets()
@@ -230,7 +235,8 @@ namespace Nearsighted
             IconThinLens = LoadEmbeddedSprite("Images.thin_lens.png", 2, 34f);
             IconRollWood = LoadEmbeddedSprite("Images.roll_wood.png", 1, 50f);
             IconGlassSword = LoadEmbeddedSprite("Images.glass_sword.png", 3, 34f);
-            IconGlassShard = LoadEmbeddedSprite("Images.glass_shard.png", 1, 100f);
+            IconGlassShard = LoadEmbeddedSprite("Images.glass_shard.png", 2, 100f);
+            IconGlassPickaxe = LoadEmbeddedSprite("Images.glass_pickaxe.png", 2, 34f);
         }
 
         private Sprite LoadEmbeddedSprite(string resourceName, int scale = 1, float ppu = 100f)
@@ -327,8 +333,8 @@ namespace Nearsighted
                 RecipeRegistry.Register(new Recipe
                 {
                     INT = 7,
-                    specialKnown = true,
-                    result = new RecipeResult { id = "thin_lens", amount = 1 },
+                    specialKnown = false,
+                    result = new RecipeResult { id = "thin_lens", amount = 7 },
                     items = new List<RecipeItem>
                     {
                         new RecipeItem { specificId = "nails", minimumCondition = 0.1f },
@@ -340,8 +346,8 @@ namespace Nearsighted
                 RecipeRegistry.Register(new Recipe
                 {
                     INT = 7,
-                    specialKnown = true,
-                    result = new RecipeResult { id = "thick_lens", amount = 1 },
+                    specialKnown = false,
+                    result = new RecipeResult { id = "thick_lens", amount = 7 },
                     items = new List<RecipeItem>
                     {
                         new RecipeItem { specificId = "nails", minimumCondition = 0.1f },
@@ -377,8 +383,8 @@ namespace Nearsighted
                 RecipeRegistry.Register(new Recipe
                 {
                     INT = 10,
-                    specialKnown = true,
-                    result = new RecipeResult { id = "myopia_glasses", amount = 1 },
+                    specialKnown = false,
+                    result = new RecipeResult { id = "myopia_glasses", amount = 10 },
                     items = new List<RecipeItem>
                     {
                         new RecipeItem { specificId = "scrapcube", minimumCondition = 0.1f },
@@ -415,8 +421,8 @@ namespace Nearsighted
                 RecipeRegistry.Register(new Recipe
                 {
                     INT = 15,
-                    specialKnown = true,
-                    result = new RecipeResult { id = "advanced_myopia_glasses", amount = 1 },
+                    specialKnown = false,
+                    result = new RecipeResult { id = "advanced_myopia_glasses", amount = 15 },
                     items = new List<RecipeItem>
                     {
                         new RecipeItem { specificId = "scrapcube", minimumCondition = 0.1f },
@@ -448,7 +454,7 @@ namespace Nearsighted
                         autoAttack = true,
                         destroyAtZeroCondition = true,
                         weight = 1.5f,
-                        value = 10,
+                        value = 20,
                         VisualOffset = new Vector2(2f, 0f),
                         Tool = new ToolProperties
                         {
@@ -459,7 +465,7 @@ namespace Nearsighted
                             Distance = 7f,                     //攻击距离
                             KnockBack = 300f,                    //命中冲量
                             StaminaUse = 0.3f,                   //体力消耗
-                            ConditionLossOnHit = 0.35f            //每次命中掉 35% 耐久
+                            ConditionLossOnHit = 1f / 15f        //每次命中掉 1/15 耐久，可用 15 次
                         }
                     },
                     IconGlassSword
@@ -479,11 +485,47 @@ namespace Nearsighted
                     IconGlassShard
                 );
 
+                ItemRegistry.Register(
+                    "glass_pickaxe",
+                    new CustomItemInfo
+                    {
+                        fullName = ModLocale.Tr("item.glass_pickaxe.name"),
+                        description = ModLocale.Tr("item.glass_pickaxe.desc"),
+                        category = "tool",
+                        WorldSpawnPerChunk = 0.01f,
+                        tags = "tool,cangetwet",
+                        slotRotation = -90f,
+                        usable = true,
+                        onlyHoldInHands = true,
+                        SpawnFrequency = 1,
+                        DropPool = DropPool.DropCapsule | DropPool.AllTraders,
+                        usableWithLMB = true,
+                        usableOnLimb = true,
+                        autoAttack = true,
+                        destroyAtZeroCondition = true,
+                        weight = 2f,
+                        value = 20,
+                        VisualOffset = new Vector2(1.5f, 0f),
+                        Tool = new ToolProperties
+                        {
+                            Damage = 100f,                       //攻击伤害
+                            StructuralDamage = 500000f,            //挖掘方块伤害
+                            Cooldown = 0.4f,                     //攻击冷却
+                            AttackCooldownMultiplier = 0.2286f,  //挖掘冷却倍率
+                            Distance = 4.5f,                     //攻击距离
+                            KnockBack = 200f,                    //命中冲量
+                            StaminaUse = 0.5f,                   //体力消耗
+                            ConditionLossOnHit = 1f / 150f       //每次命中掉 1/150 耐久，可用 150 次
+                        }
+                    },
+                    IconGlassPickaxe
+                );
+
                 RecipeRegistry.Register(new Recipe
                 {
                     INT = 12,
-                    specialKnown = true,
-                    result = new RecipeResult { id = "glass_sword", amount = 1 },
+                    specialKnown = false,
+                    result = new RecipeResult { id = "glass_sword", amount = 12 },
                     items = new List<RecipeItem>
                     {
                         new RecipeItem { specificId = "glass_shard", minimumCondition = 0.1f },
@@ -500,8 +542,294 @@ namespace Nearsighted
                     },
                     category = Recipes.RecipeCategory.Tools
                 });
+
+                RecipeRegistry.Register(new Recipe
+                {
+                    INT = 12,
+                    specialKnown = false,
+                    result = new RecipeResult { id = "glass_pickaxe", amount = 12 },
+                    items = new List<RecipeItem>
+                    {
+                        new RecipeItem { specificId = "glass_shard", minimumCondition = 0.1f },
+                        new RecipeItem { specificId = "glass_shard", minimumCondition = 0.1f },
+                        new RecipeItem { specificId = "glass_shard", minimumCondition = 0.1f },
+                        new RecipeItem { specificId = "glass_shard", minimumCondition = 0.1f },
+                        new RecipeItem { specificId = "glass_shard", minimumCondition = 0.1f },
+                        new RecipeItem { specificId = "glass_shard", minimumCondition = 0.1f },
+                        new RecipeItem { specificId = "scrappanel", minimumCondition = 0.1f },
+                        new RecipeItem { specificId = "scrappanel", minimumCondition = 0.1f },
+                        new RecipeItem { specificId = "scrappanel", minimumCondition = 0.1f }
+                    },
+                    category = Recipes.RecipeCategory.Tools
+                });
             }
             catch (Exception e) { Log.LogWarning("[Nearsighted] " + ModLocale.Fmt("log.registerFailed", e.Message)); }
+        }
+
+        ///<summary>把消息写进 BepInEx 日志，同时显示在游戏内控制台。</summary>
+        private static void ConsoleLog(string message)
+        {
+            Log?.LogInfo(message);
+
+            try
+            {
+                ConsoleScript script = ConsoleScript.instance;
+                if (script == null) return;
+
+                MethodInfo logMethod = typeof(ConsoleScript).GetMethod("LogToConsole", BindingFlags.Instance | BindingFlags.NonPublic);
+                logMethod?.Invoke(script, new object[] { message });
+            }
+            catch { }
+        }
+
+        private static string GetModVersion()
+        {
+            try
+            {
+                Version version = Assembly.GetExecutingAssembly().GetName().Version;
+                if (version != null) return version.ToString(3);
+            }
+            catch { }
+            return "1.0.0";
+        }
+
+        ///<summary>启动后向 GitHub Releases 查询本模组版本，只在控制台提示，不下载也不自动更新。</summary>
+        private IEnumerator CheckForUpdatesWhenReady()
+        {
+            float waited = 0f;
+            while (waited < 20f && (ConsoleScript.instance == null || PlayerCamera.main == null))
+            {
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            yield return new WaitForSecondsRealtime(2f);
+
+            if (CheckUpdatesSet == null || !CheckUpdatesSet.Value) yield break;
+
+            string current = GetModVersion();
+            string latest = null;
+            string error = null;
+
+            using (UnityWebRequest request = UnityWebRequest.Get("https://api.github.com/repos/DLMXFaster/Nearsighted/releases?per_page=5"))
+            {
+                request.SetRequestHeader("User-Agent", "NearsightedMod");
+                request.SetRequestHeader("Accept", "application/vnd.github+json");
+                request.timeout = 15;
+                yield return request.SendWebRequest();
+
+                if (request.result != UnityWebRequest.Result.Success)
+                {
+                    error = request.responseCode + " " + request.error;
+                }
+                else
+                {
+                    try
+                    {
+                        JArray releases = JArray.Parse(request.downloadHandler.text);
+                        for (int i = 0; i < releases.Count; i++)
+                        {
+                            JObject release = releases[i] as JObject;
+                            if (release == null) continue;
+                            if (release.Value<bool?>("draft") ?? false) continue;
+
+                            string tag = release.Value<string>("tag_name");
+                            if (string.IsNullOrEmpty(tag)) tag = release.Value<string>("name");
+                            if (string.IsNullOrEmpty(tag)) continue;
+                            tag = NormalizeVersion(tag);
+
+                            if (string.IsNullOrEmpty(latest) || CompareVersions(tag, latest) > 0) latest = tag;
+                        }
+                    }
+                    catch (Exception e) { error = e.Message; }
+                }
+            }
+
+            if (string.IsNullOrEmpty(latest))
+            {
+                if (error != null) ConsoleLog(ModLocale.Tr("console.updateFailed"));
+                else ConsoleLog(ModLocale.Tr("console.updateNoRelease"));
+                yield break;
+            }
+
+            if (CompareVersions(latest, current) > 0)
+                ConsoleLog(ModLocale.Fmt("console.updateAvailable", latest, current));
+            else
+                ConsoleLog(ModLocale.Fmt("console.updateLatest", latest));
+        }
+
+        private static string NormalizeVersion(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return value;
+            value = value.Trim();
+            if (value.Length > 0 && (value[0] == 'v' || value[0] == 'V')) value = value.Substring(1);
+            return value.Trim();
+        }
+
+        private static int CompareVersions(string a, string b)
+        {
+            int[] pa = ParseVersion(a);
+            int[] pb = ParseVersion(b);
+            int length = Mathf.Max(pa.Length, pb.Length);
+
+            for (int i = 0; i < length; i++)
+            {
+                int va = i < pa.Length ? pa[i] : 0;
+                int vb = i < pb.Length ? pb[i] : 0;
+                if (va != vb) return va > vb ? 1 : -1;
+            }
+            return 0;
+        }
+
+        private static int[] ParseVersion(string value)
+        {
+            List<int> parts = new List<int>();
+            if (string.IsNullOrEmpty(value)) return parts.ToArray();
+
+            string current = string.Empty;
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];
+                if (char.IsDigit(c)) current += c;
+                else if (current.Length > 0)
+                {
+                    int n;
+                    if (int.TryParse(current, out n)) parts.Add(n);
+                    current = string.Empty;
+                }
+            }
+            if (current.Length > 0)
+            {
+                int n;
+                if (int.TryParse(current, out n)) parts.Add(n);
+            }
+            return parts.ToArray();
+        }
+
+        ///<summary>把配置项当前值同步到运行时字段，UI 改完立即调用。</summary>
+        public static void ApplyRuntimeConfig()
+        {
+            if (EnableNearsighted == null) return;
+
+            Cfg_EnableNearsighted = EnableNearsighted.Value;
+            Cfg_EnableNightvision = EnableNightvision.Value;
+            Cfg_MyopiaTimeMult = NearsightednessTimeMultiplier.Value;
+            Cfg_MyopiaGainMult = NearsightednessGainMultiplier.Value;
+            Cfg_NightTimeMult = NightvisionTimeMultiplier.Value;
+            Cfg_NightGainMult = NightvisionGainMultiplier.Value;
+            Cfg_CloseRange = Mathf.Max(0.01f, CloseRangeSet.Value);
+            Cfg_MinLightLevel = Mathf.Clamp(MinLightLevelSet.Value, 0.001f, 5f);
+            Cfg_GlassesBreakFallDistance = Mathf.Max(0.1f, GlassesBreakFallDistanceSet.Value);
+            Cfg_GlassesMaxFallDistance = Mathf.Max(0.1f, GlassesMaxFallDistanceSet.Value);
+
+            Cfg_MultiplayerSupport = MultiplayerSupportSet.Value;
+            Cfg_SyncConfig = SyncConfigSet.Value;
+            Cfg_HostOnlyShards = HostOnlyShardsSet.Value;
+            Cfg_PreferLocalBody = PreferLocalBodySet.Value;
+            Cfg_HostOnlyWorldItems = HostOnlyWorldItemsSet.Value;
+
+            Cfg_EnableBlurEffect = EnableBlurEffectSet.Value;
+            Cfg_BlurAtZero = Mathf.Max(0f, BlurAtZeroSet.Value);
+            Cfg_BlurAtMax = Mathf.Max(0f, BlurAtMaxSet.Value);
+            Cfg_GlobalBlurStart = Mathf.Clamp(GlobalBlurStartSet.Value, 0f, 0.99f);
+            Cfg_BlackoutStart = Mathf.Clamp(BlackoutStartSet.Value, 0f, 1.99f);
+            Cfg_BeamWidth = Mathf.Max(0.01f, BeamWidthSet.Value);
+            Cfg_NightvisionStrength = Mathf.Max(0f, NightvisionStrengthSet.Value);
+            Cfg_ClearRadius = Mathf.Max(0.1f, ClearRadiusSet.Value);
+
+            multiplayerSyncPending = Cfg_MultiplayerSupport && Cfg_SyncConfig && !multiplayerSyncRegistered;
+
+            var mgr = NearsightedManager.Instance;
+            if (mgr != null)
+            {
+                mgr.MinLightLevel = Cfg_MinLightLevel;
+                mgr.GlassesBreakFallDistance = Cfg_GlassesBreakFallDistance;
+                mgr.GlassesMaxFallDistance = Cfg_GlassesMaxFallDistance;
+                mgr.PlayerRadiusWorld = Cfg_ClearRadius;
+            }
+        }
+
+        ///<summary>把所有配置项恢复为默认值并立即生效，供设置界面的重置按钮使用。</summary>
+        public static void ResetConfigToDefaults()
+        {
+            var entries = localizedEntries;
+            if (entries == null) return;
+
+            for (int i = 0; i < entries.Length; i++)
+            {
+                ConfigEntryBase entry = entries[i];
+                if (entry == null) continue;
+
+                if (entry is ConfigEntry<bool>) ((ConfigEntry<bool>)entry).Value = (bool)entry.DefaultValue;
+                else if (entry is ConfigEntry<float>) ((ConfigEntry<float>)entry).Value = (float)entry.DefaultValue;
+                else if (entry is ConfigEntry<string>) ((ConfigEntry<string>)entry).Value = (string)entry.DefaultValue;
+                else if (entry is ConfigEntry<KeyboardShortcut>) ((ConfigEntry<KeyboardShortcut>)entry).Value = (KeyboardShortcut)entry.DefaultValue;
+            }
+
+            if (instance != null) instance.Config.Save();
+            ApplyRuntimeConfig();
+        }
+
+        ///<summary>没有 NearsightedMod.cfg 时，尝试从旧版本配置文件迁移已有设置。</summary>
+        private void MigrateLegacyConfig()
+        {
+            string[] legacyNames =
+            {
+                "Beta_v0.8.0_Nearsighted.cfg",
+                "Beta_v0.7.5_Nearsighted.cfg",
+                "Beta_v0.7.2_Nearsighted.cfg",
+                "Beta_v0.7.1_Nearsighted.cfg"
+            };
+
+            try
+            {
+                string legacyPath = null;
+                for (int i = 0; i < legacyNames.Length; i++)
+                {
+                    string candidate = Path.Combine(Paths.ConfigPath, legacyNames[i]);
+                    if (File.Exists(candidate)) { legacyPath = candidate; break; }
+                }
+                if (legacyPath == null) return;
+
+                var old = new ConfigFile(legacyPath, false);
+                var entries = localizedEntries;
+                if (entries == null) return;
+
+                for (int i = 0; i < entries.Length; i++)
+                {
+                    ConfigEntryBase target = entries[i];
+                    if (target == null) continue;
+
+                    CopyLegacyEntry(old, target);
+                }
+
+                Config.Save();
+                Log?.LogInfo("[Nearsighted] " + ModLocale.Fmt("log.configMigrated", legacyPath));
+            }
+            catch (Exception e) { Log?.LogWarning("[Nearsighted] " + ModLocale.Fmt("log.configMigrateFailed", e.Message)); }
+        }
+
+        private static void CopyLegacyEntry(ConfigFile old, ConfigEntryBase target)
+        {
+            if (target is ConfigEntry<bool>)
+            {
+                ConfigEntry<bool> source;
+                if (old.TryGetEntry(target.Definition, out source)) ((ConfigEntry<bool>)target).Value = source.Value;
+            }
+            else if (target is ConfigEntry<float>)
+            {
+                ConfigEntry<float> source;
+                if (old.TryGetEntry(target.Definition, out source)) ((ConfigEntry<float>)target).Value = source.Value;
+            }
+            else if (target is ConfigEntry<string>)
+            {
+                ConfigEntry<string> source;
+                if (old.TryGetEntry(target.Definition, out source)) ((ConfigEntry<string>)target).Value = source.Value;
+            }
+            else if (target is ConfigEntry<KeyboardShortcut>)
+            {
+                ConfigEntry<KeyboardShortcut> source;
+                if (old.TryGetEntry(target.Definition, out source)) ((ConfigEntry<KeyboardShortcut>)target).Value = source.Value;
+            }
         }
 
         ///<summary>延迟注册联机配置同步，等 casualties-together 加载完成。</summary>
@@ -571,47 +899,43 @@ namespace Nearsighted
         {
             if (snapshot == null) return;
 
-            Cfg_EnableNearsighted = ReadBool(snapshot, "enableNearsighted", Cfg_EnableNearsighted);
-            Cfg_EnableNightvision = ReadBool(snapshot, "enableNightvision", Cfg_EnableNightvision);
-            Cfg_MyopiaTimeMult = ReadFloat(snapshot, "myopiaTimeMult", Cfg_MyopiaTimeMult, 0.01f, 100f);
-            Cfg_MyopiaGainMult = ReadFloat(snapshot, "myopiaGainMult", Cfg_MyopiaGainMult, 0.01f, 100f);
-            Cfg_NightTimeMult = ReadFloat(snapshot, "nightTimeMult", Cfg_NightTimeMult, 0.01f, 100f);
-            Cfg_NightGainMult = ReadFloat(snapshot, "nightGainMult", Cfg_NightGainMult, 0.01f, 100f);
-            Cfg_CloseRange = ReadFloat(snapshot, "closeRange", Cfg_CloseRange, 0.01f, 20f);
-            Cfg_MinLightLevel = ReadFloat(snapshot, "minLightLevel", Cfg_MinLightLevel, 0.01f, 2f);
-            Cfg_GlassesBreakFallDistance = ReadFloat(snapshot, "breakFallDistance", Cfg_GlassesBreakFallDistance, 1f, 100f);
-            Cfg_GlassesMaxFallDistance = ReadFloat(snapshot, "maxFallDistance", Cfg_GlassesMaxFallDistance, 1f, 200f);
-            Cfg_EnableBlurEffect = ReadBool(snapshot, "enableBlur", Cfg_EnableBlurEffect);
-            Cfg_BlurAtZero = ReadFloat(snapshot, "blurAtZero", Cfg_BlurAtZero, 0f, 500f);
-            Cfg_BlurAtMax = ReadFloat(snapshot, "blurAtMax", Cfg_BlurAtMax, 0f, 500f);
-            Cfg_GlobalBlurStart = ReadFloat(snapshot, "globalBlurStart", Cfg_GlobalBlurStart, 0f, 0.99f);
-            Cfg_BlackoutStart = ReadFloat(snapshot, "blackoutStart", Cfg_BlackoutStart, 0f, 1.99f);
-            Cfg_BeamWidth = ReadFloat(snapshot, "beamWidth", Cfg_BeamWidth, 0.01f, 5f);
-            Cfg_NightvisionStrength = ReadFloat(snapshot, "nightvisionStrength", Cfg_NightvisionStrength, 0f, 5f);
-            Cfg_ClearRadius = ReadFloat(snapshot, "clearRadius", Cfg_ClearRadius, 0.1f, 50f);
-            Cfg_HostOnlyWorldItems = ReadBool(snapshot, "hostOnlyWorldItems", Cfg_HostOnlyWorldItems);
+            ApplySnapshotValue(snapshot, "enableNearsighted", EnableNearsighted);
+            ApplySnapshotValue(snapshot, "enableNightvision", EnableNightvision);
+            ApplySnapshotValue(snapshot, "myopiaTimeMult", NearsightednessTimeMultiplier);
+            ApplySnapshotValue(snapshot, "myopiaGainMult", NearsightednessGainMultiplier);
+            ApplySnapshotValue(snapshot, "nightTimeMult", NightvisionTimeMultiplier);
+            ApplySnapshotValue(snapshot, "nightGainMult", NightvisionGainMultiplier);
+            ApplySnapshotValue(snapshot, "closeRange", CloseRangeSet);
+            ApplySnapshotValue(snapshot, "minLightLevel", MinLightLevelSet);
+            ApplySnapshotValue(snapshot, "breakFallDistance", GlassesBreakFallDistanceSet);
+            ApplySnapshotValue(snapshot, "maxFallDistance", GlassesMaxFallDistanceSet);
+            ApplySnapshotValue(snapshot, "enableBlur", EnableBlurEffectSet);
+            ApplySnapshotValue(snapshot, "blurAtZero", BlurAtZeroSet);
+            ApplySnapshotValue(snapshot, "blurAtMax", BlurAtMaxSet);
+            ApplySnapshotValue(snapshot, "globalBlurStart", GlobalBlurStartSet);
+            ApplySnapshotValue(snapshot, "blackoutStart", BlackoutStartSet);
+            ApplySnapshotValue(snapshot, "beamWidth", BeamWidthSet);
+            ApplySnapshotValue(snapshot, "nightvisionStrength", NightvisionStrengthSet);
+            ApplySnapshotValue(snapshot, "clearRadius", ClearRadiusSet);
+            ApplySnapshotValue(snapshot, "hostOnlyWorldItems", HostOnlyWorldItemsSet);
 
-            var mgr = NearsightedManager.Instance;
-            if (mgr != null)
-            {
-                mgr.MinLightLevel = Cfg_MinLightLevel;
-                mgr.GlassesBreakFallDistance = Cfg_GlassesBreakFallDistance;
-                mgr.GlassesMaxFallDistance = Cfg_GlassesMaxFallDistance;
-                mgr.PlayerRadiusWorld = Cfg_ClearRadius;
-            }
-
+            ApplyRuntimeConfig();
             Log?.LogInfo("[Nearsighted] " + ModLocale.Tr("log.mpSyncApplied"));
         }
 
-        private static bool ReadBool(JObject obj, string key, bool fallback)
+        private static void ApplySnapshotValue<T>(JObject snapshot, string key, ConfigEntry<T> entry)
         {
-            return obj.Value<bool?>(key) ?? fallback;
-        }
+            if (snapshot == null || entry == null) return;
 
-        private static float ReadFloat(JObject obj, string key, float fallback, float min, float max)
-        {
-            float value = obj.Value<float?>(key) ?? fallback;
-            return Mathf.Clamp(value, min, max);
+            JToken token = snapshot[key];
+            if (token == null) return;
+
+            try
+            {
+                T value = token.ToObject<T>();
+                if (!EqualityComparer<T>.Default.Equals(entry.Value, value)) entry.Value = value;
+            }
+            catch { }
         }
 
         private IEnumerator ConstantCameraWatcher()
@@ -634,6 +958,13 @@ namespace Nearsighted
                     consoleRegistered = true;
                 }
 
+                //在游戏内控制台显示模组已加载（控制台重建时重新写一次）
+                if (ConsoleScript.instance != null && ConsoleScript.instance != loggedConsole)
+                {
+                    loggedConsole = ConsoleScript.instance;
+                    ConsoleLog(ModLocale.Fmt("console.loaded", GetModVersion()));
+                }
+
                 if (PlayerCamera.main != null)
                 {
                     Camera cam = PlayerCamera.main.GetComponent<Camera>();
@@ -646,6 +977,9 @@ namespace Nearsighted
 
                             var manager = cam.gameObject.AddComponent<NearsightedManager>();
                             manager.Initialize(PlayerCamera.main, cam);
+
+                            var ui = cam.gameObject.GetComponent<NearsightedUI>();
+                            if (ui == null) ui = cam.gameObject.AddComponent<NearsightedUI>();
 
                             Log.LogInfo("[Nearsighted] " + ModLocale.Tr("log.cameraAttached"));
                         }

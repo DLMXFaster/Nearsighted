@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using HarmonyLib;
 using UnityEngine;
 
@@ -62,6 +63,119 @@ namespace Nearsighted
             if (UnityEngine.Random.value >= 0.7f) return;
 
             NearsightedManager.SpawnGlassShards(pos, 1, 1);
+        }
+    }
+
+    ///<summary>
+    ///玻璃剑的伤害数值很大，游戏在 Body.Attack 里按 atk.damage / 300 给力量经验，一次命中能刷满力量。
+    ///这里在 Attack 执行期间标记当前手里拿的是不是玻璃工具，给 Skills.AddExp 的前缀做限制。
+    ///</summary>
+    [HarmonyPatch(typeof(Body), "Attack")]
+    public static class Patch_Body_Attack_GlassToolSkillGuard
+    {
+        internal static bool GlassToolSwing;
+
+        private static void Prefix(Body __instance)
+        {
+            GlassToolSwing = false;
+
+            try
+            {
+                Item item = __instance != null ? __instance.GetItem(__instance.handSlot) : null;
+                if (item == null) return;
+
+                GlassToolSwing = item.id == "glass_sword" || item.id == "glass_pickaxe";
+            }
+            catch { }
+        }
+
+        private static void Postfix()
+        {
+            GlassToolSwing = false;
+        }
+    }
+
+    ///<summary>
+    ///使用玻璃剑/玻璃镐时，每次命中给的力量经验最多 1 点（约等于 300 点伤害的普通武器），
+    ///防止高伤害玻璃武器把力量技能直接刷爆。其他来源的经验不受影响。
+    ///</summary>
+    [HarmonyPatch(typeof(Skills), "AddExp")]
+    public static class Patch_Skills_AddExp_GlassToolSkillGuard
+    {
+        private const float GlassToolMaxXpPerHit = 1f;
+
+        private static void Prefix(int stat, ref float xp)
+        {
+            if (!Patch_Body_Attack_GlassToolSkillGuard.GlassToolSwing) return;
+            if (stat != 0 || xp <= GlassToolMaxXpPerHit) return;
+
+            xp = GlassToolMaxXpPerHit;
+        }
+    }
+
+    ///<summary>
+    ///玻璃工具（玻璃剑/玻璃镐）用坏时，游戏会在 Item.Update 里因 destroyAtZeroCondition 直接销毁物体，
+    ///这里在销毁前补掉 1-4 个玻璃碎片，每个物品只结算一次。
+    ///</summary>
+    [HarmonyPatch(typeof(Item), "Update")]
+    public static class Patch_Item_Update_BreakShards
+    {
+        private static readonly HashSet<int> Spawned = new HashSet<int>();
+
+        private static void Prefix(Item __instance)
+        {
+            if (__instance == null) return;
+            if (__instance.condition > 0f) return;
+            if (__instance.Stats == null || !__instance.Stats.destroyAtZeroCondition) return;
+            if (!NearsightedManager.FragileItems.ContainsKey(__instance.id)) return;
+
+            try
+            {
+                WorldGeneration world = WorldGeneration.world;
+                if (world == null || !world.worldExists) return;
+                if (!world.GetClosestChunkRenderer(world.WorldToBlockPos(__instance.transform.position)).enabled) return;
+            }
+            catch { return; }
+
+            if (Spawned.Count > 512) Spawned.Clear();
+            if (!Spawned.Add(__instance.GetInstanceID())) return;
+
+            NearsightedManager.SpawnGlassShardsFromItem(__instance.transform.position, 1, 4);
+        }
+    }
+
+    ///<summary>
+    ///模组物品配方改为严格按智力等级显示：智力没达到配方要求的 INT 就不出现在制作列表里。
+    ///游戏原逻辑是 specialKnown 直接可见，或者 INT 差 3 级就提前可见。
+    ///</summary>
+    [HarmonyPatch(typeof(Recipe), "get_visible")]
+    public static class Patch_Recipe_Visible_ModRecipes
+    {
+        private static readonly string[] ModRecipeIds =
+        {
+            "thin_lens", "thick_lens", "myopia_glasses", "advanced_myopia_glasses", "glass_sword", "glass_pickaxe"
+        };
+
+        private static void Postfix(Recipe __instance, ref bool __result)
+        {
+            if (__instance == null || __instance.result == null) return;
+
+            string id = __instance.result.id;
+            bool isModRecipe = false;
+            for (int i = 0; i < ModRecipeIds.Length; i++)
+            {
+                if (ModRecipeIds[i] == id) { isModRecipe = true; break; }
+            }
+            if (!isModRecipe) return;
+
+            PlayerCamera cam = PlayerCamera.main;
+            if (cam == null || cam.body == null)
+            {
+                __result = false;
+                return;
+            }
+
+            __result = cam.body.skills.INT >= __instance.INT;
         }
     }
 }

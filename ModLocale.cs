@@ -140,6 +140,7 @@ namespace Nearsighted
             ApplyItem(items, "myopia_glasses", "item.myopia_glasses");
             ApplyItem(items, "advanced_myopia_glasses", "item.advanced_myopia_glasses");
             ApplyItem(items, "glass_sword", "item.glass_sword");
+            ApplyItem(items, "glass_pickaxe", "item.glass_pickaxe");
             ApplyItem(items, "glass_shard", "item.glass_shard");
         }
 
@@ -261,6 +262,21 @@ namespace Nearsighted
                 }
             }
 
+            //大小写不敏感扫描（Linux/Proton 下文件系统区分大小写）
+            try
+            {
+                string[] files = Directory.GetFiles(modDirectory, "Nearsighted *.json");
+                for (int n = 0; n < fileNames.Count; n++)
+                {
+                    for (int i = 0; i < files.Length; i++)
+                    {
+                        if (string.Equals(Path.GetFileName(files[i]), fileNames[n], StringComparison.OrdinalIgnoreCase))
+                            return files[i];
+                    }
+                }
+            }
+            catch { }
+
             return null;
         }
 
@@ -280,6 +296,8 @@ namespace Nearsighted
             builtinZh["item.glass_sword.desc"] = "用镜片磨成的剑。锋利得离谱，但摔一下就可能碎。";
             builtinZh["item.glass_shard.name"] = "玻璃碎片";
             builtinZh["item.glass_shard.desc"] = "锋利的玻璃碎片，可以用来制作玻璃武器。";
+            builtinZh["item.glass_pickaxe.name"] = "玻璃镐";
+            builtinZh["item.glass_pickaxe.desc"] = "用玻璃碎片磨成的镐。挖得很快很狠，但也很脆。";
 
             builtinZh["moodle.myopia.1.name"] = "轻度近视";
             builtinZh["moodle.myopia.1.desc"] = "远处的事物有些模糊。({0}%)";
@@ -308,8 +326,8 @@ namespace Nearsighted
             builtinZh["config.multipliers.nightvisionGain.desc"] = "夜视增长倍率";
             builtinZh["config.closerange.desc"] = "近视判断范围（越小越短，正常10 * 倍率）";
             builtinZh["config.light.minlightlevel.desc"] = "光照判定阈值：光源打到玩家身上的强度总和达到该值才算“在光里”。游戏环境光强度是 0 / 0.12 / 0.4 / 0.7；调低更容易判为黑暗（夜视更容易涨）。";
-            builtinZh["config.fragile.breakDistance.desc"] = "摔落多少格后开始损坏眼镜／镜片（随身物品只在触发布娃娃的落地时结算，丢出去的物品落地即结算）";
-            builtinZh["config.fragile.maxDistance.desc"] = "摔到多少格时眼镜／镜片耐久直接掉满";
+            builtinZh["config.fragile.breakDistance.desc"] = "摔落多少格后开始损坏眼镜／镜片（默认 10 格，从 1% 开始按曲线增长）";
+            builtinZh["config.fragile.maxDistance.desc"] = "摔到多少格时完全摔碎（默认 20 格）";
             builtinZh["config.compat.multiplayer.desc"] = "启用联机兼容：通过 CUCoreLib 的 MultiplayerApi 获取本地玩家身体、同步配置";
             builtinZh["config.compat.syncConfig.desc"] = "联机时同步配置（以主机为准）";
             builtinZh["config.compat.hostOnlyShards.desc"] = "联机时只有主机生成玻璃碎片，避免各客户端重复生成";
@@ -323,8 +341,52 @@ namespace Nearsighted
             builtinZh["config.effects.beamWidth.desc"] = "清晰视野光柱的宽度（UV 单位）";
             builtinZh["config.effects.nightvision.desc"] = "夜视效果的强度倍率";
             builtinZh["config.effects.clearRadius.desc"] = "玩家周围清晰圆的半径（世界单位）";
+            builtinZh["config.ui.toggleKey.desc"] = "打开/关闭设置界面的按键（默认 F1）";
+            builtinZh["config.update.check.desc"] = "启动后检查 GitHub Releases 是否有新版本（只在游戏内控制台和日志中提示，不会自动更新）";
+            builtinZh["console.loaded"] = "[Nearsighted] v{0} 已加载。";
+            builtinZh["console.updateAvailable"] = "[Nearsighted] 需要更新：{0}（当前 {1}）";
+            builtinZh["console.updateLatest"] = "[Nearsighted] 已是最新版本。";
+            builtinZh["console.updateFailed"] = "[Nearsighted] 检查更新失败。";
+            builtinZh["console.updateNoRelease"] = "[Nearsighted] 暂无可更新的版本。";
+            builtinZh["ui.title"] = "Nearsighted 设置";
+            builtinZh["ui.hint"] = "按 {0} 打开/关闭；改动立即生效。";
+            builtinZh["ui.section.general"] = "常规";
+            builtinZh["ui.section.multipliers"] = "倍率";
+            builtinZh["ui.section.detection"] = "视野与光照判定";
+            builtinZh["ui.section.fragile"] = "易碎物品";
+            builtinZh["ui.section.compatibility"] = "联机兼容";
+            builtinZh["ui.section.effects"] = "画面效果";
+            builtinZh["ui.section.keybind"] = "快捷键";
+            builtinZh["ui.on"] = "开";
+            builtinZh["ui.off"] = "关";
+            builtinZh["ui.pressKey"] = "按下按键…";
+            builtinZh["ui.reset"] = "重置为默认";
+            builtinZh["ui.label.EnableNearsighted"] = "启用近视系统";
+            builtinZh["ui.label.EnableNightvision"] = "启用夜视系统";
+            builtinZh["ui.label.NearsightednessTimeMultiplier"] = "近视累积时间倍率";
+            builtinZh["ui.label.NightvisionTimeMultiplier"] = "夜视累积时间倍率";
+            builtinZh["ui.label.NearsightednessGainMultiplier"] = "近视增长倍率";
+            builtinZh["ui.label.NightvisionGainMultiplier"] = "夜视增长倍率";
+            builtinZh["ui.label.CloseRangeSet"] = "近距离判定范围倍率";
+            builtinZh["ui.label.MinLightLevel"] = "光照阈值";
+            builtinZh["ui.label.BreakFallDistance"] = "易碎起始高度（格）";
+            builtinZh["ui.label.MaxFallDistance"] = "摔碎高度（格）";
+            builtinZh["ui.label.MultiplayerSupport"] = "启用联机兼容";
+            builtinZh["ui.label.SyncConfigInMultiplayer"] = "联机时同步配置";
+            builtinZh["ui.label.HostOnlyShards"] = "仅主机生成玻璃碎片";
+            builtinZh["ui.label.PreferLocalPlayerBody"] = "使用本地玩家身体";
+            builtinZh["ui.label.HostOnlyWorldItemDamage"] = "仅主机结算世界物品耐久";
+            builtinZh["ui.label.EnableBlurEffect"] = "启用近视模糊效果";
+            builtinZh["ui.label.BlurAtZero"] = "模糊半径（近视 0）";
+            builtinZh["ui.label.BlurAtMax"] = "模糊半径（近视 1.0）";
+            builtinZh["ui.label.GlobalBlurStart"] = "全屏模糊起始近视度";
+            builtinZh["ui.label.BlackoutStart"] = "黑屏起始近视度";
+            builtinZh["ui.label.BeamWidth"] = "清晰视野光柱宽度";
+            builtinZh["ui.label.NightvisionStrength"] = "夜视效果强度";
+            builtinZh["ui.label.ClearRadius"] = "清晰圆半径";
+            builtinZh["ui.label.ToggleKey"] = "打开设置界面的按键";
 
-            builtinZh["log.loading"] = "Nearsighted 载入中… (Beta v0.8.0)";
+            builtinZh["log.loading"] = "Nearsighted 载入中… (v1.0.0)";
             builtinZh["log.locale.loaded"] = "已加载语言文件: {0}";
             builtinZh["log.locale.fallback"] = "找不到 \"Nearsighted {0}.json\"，已回退到中文。";
             builtinZh["log.locale.chinese"] = "使用中文文本（{0}）。";
@@ -340,8 +402,6 @@ namespace Nearsighted
             builtinZh["log.harmonyFailed"] = "注册补丁失败: {0}（易碎机制将只在落地时按旧逻辑判断）";
             builtinZh["log.dazeTriggered"] = "触发了恍惚症状，持续时间 {0:F1} 秒。";
             builtinZh["log.dazeRagdollFailed"] = "触发布娃娃失败: {0}";
-            builtinZh["log.isInLight"] = "isInLight = {0}（光照 {1:F2}，主要光源 {2}）";
-            builtinZh["log.lightDumpHeader"] = "光照水平 {0:F2}，阈值 {1:F2}，周围光源 {2} 个：";
             builtinZh["log.lightLine"] = "{0} | {1} | 强度={2:F2} | 半径={3:F1} | 距离={4:F1} | 贡献={5:F3}";
             builtinZh["log.lightSource"] = "{0}({1}, 强度={2:F2}, 半径={3:F1}, 贡献={4:F2})";
             builtinZh["log.cannotWear"] = "{0} 无法穿戴在眼镜上。";
@@ -355,6 +415,8 @@ namespace Nearsighted
             builtinZh["log.mpSyncRegistered"] = "已注册联机配置同步。";
             builtinZh["log.mpSyncFailed"] = "注册联机配置同步失败: {0}";
             builtinZh["log.mpSyncApplied"] = "已应用主机的联机配置。";
+            builtinZh["log.configMigrated"] = "已从旧配置迁移设置: {0}";
+            builtinZh["log.configMigrateFailed"] = "迁移旧配置失败: {0}";
 
             builtinZh["console.desc"] = "控制近视或夜视参数。";
             builtinZh["console.parameters"] = "目前参数：\n近视度: {0}\n夜视度: {1}\n清晰最大距离: {2}\n光照水平: {3}\n主要光源: {4}";
